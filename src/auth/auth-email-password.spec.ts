@@ -233,7 +233,8 @@ describe('AuthService: Email Verification, Forgot Password & Reset Password', ()
         email: 'customer@example.test',
         password: 'Password123',
       });
-      expect(res.accessToken).toBe('jwt-token');
+      expect(res).not.toHaveProperty('accessToken');
+      expect(res).not.toHaveProperty('refreshToken');
     });
 
     it('verifies a valid token once and rejects reuse, invalid, and expired tokens', async () => {

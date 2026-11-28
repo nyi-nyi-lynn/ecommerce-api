@@ -24,6 +24,7 @@ describe('AuthService refresh sessions', () => {
       permissions: [{ permission: { code: 'order:read' } }],
     },
     isActive: true,
+    emailVerifiedAt: new Date('2025-01-03T00:00:00Z'),
     createdAt: new Date('2025-01-01T00:00:00Z'),
     updatedAt: new Date('2025-01-02T00:00:00Z'),
   };
@@ -42,6 +43,7 @@ describe('AuthService refresh sessions', () => {
         create: vi.fn().mockResolvedValue({
           ...user,
           passwordHash: undefined,
+          emailVerifiedAt: null,
           createdAt: user.createdAt,
         }),
       },
@@ -84,7 +86,7 @@ describe('AuthService refresh sessions', () => {
     );
   });
 
-  it('registers a CUSTOMER and stores only a token hash', async () => {
+  it('registers an unverified CUSTOMER without creating a session', async () => {
     prisma.user.findUnique.mockResolvedValueOnce(null);
     const result = await service.register({
       name: user.name,
@@ -92,14 +94,26 @@ describe('AuthService refresh sessions', () => {
       password: 'password123',
     });
     expect(result).toMatchObject({
-      accessToken: 'access.jwt',
-      user: { role: 'CUSTOMER' },
+      message:
+        'Registration successful. Please verify your email address before logging in.',
+      user: { role: 'CUSTOMER', isEmailVerified: false },
     });
-    expect(result.refreshToken).toMatch(/^[0-9a-f-]+\.[A-Za-z0-9_-]{43}$/i);
+    expect(result).not.toHaveProperty('accessToken');
+    expect(result).not.toHaveProperty('refreshToken');
     expect(prisma.user.create.mock.calls[0][0].data.roleId).toBe(roleId);
-    expect(stored).toHaveLength(1);
-    expect(JSON.stringify(stored)).not.toContain(result.refreshToken);
-    expect(stored[0].tokenHash).toHaveLength(64);
+    expect(stored).toHaveLength(0);
+  });
+
+  it('rejects unverified login without creating a refresh session', async () => {
+    prisma.user.findUnique.mockResolvedValueOnce({
+      ...user,
+      emailVerifiedAt: null,
+    });
+
+    await expect(
+      service.login({ email: user.email, password: 'password123' }),
+    ).rejects.toThrow('Please verify your email address before logging in.');
+    expect(stored).toHaveLength(0);
   });
 
   it('creates independent session families at login', async () => {
@@ -349,5 +363,26 @@ describe('AuthService refresh sessions', () => {
     await expect(
       service.login({ email: user.email, password: 'password123' }),
     ).rejects.toThrow('Account is Disabled');
+  });
+
+  it('rejects an existing refresh token for an unverified user', async () => {
+    const initial = await service.login({
+      email: user.email,
+      password: 'password123',
+    });
+    prisma.refreshToken.findUnique.mockImplementationOnce(
+      async ({ where }: { where: { id: string } }) => {
+        const token = stored.find((entry) => entry.id === where.id);
+        return token
+          ? { ...token, user: { ...user, emailVerifiedAt: null } }
+          : null;
+      },
+    );
+
+    await expect(service.refresh(initial.refreshToken)).rejects.toThrow(
+      'Invalid refresh token',
+    );
+    expect(stored).toHaveLength(1);
+    expect(stored[0].revokedAt).toBeUndefined();
   });
 });

@@ -37,6 +37,8 @@ const INVALID_VERIFICATION_TOKEN_MESSAGE =
   'Invalid or expired verification token.';
 const INVALID_RESET_TOKEN_MESSAGE =
   'Invalid or expired password reset token.';
+const EMAIL_VERIFICATION_REQUIRED_MESSAGE =
+  'Please verify your email address before logging in.';
 
 @Injectable()
 export class AuthService {
@@ -70,6 +72,7 @@ export class AuthService {
         phone: dto.phone,
         passwordHash,
         roleId: customerRole.id,
+        emailVerifiedAt: null,
       },
       select: {
         id: true,
@@ -81,11 +84,6 @@ export class AuthService {
         createdAt: true,
       },
     });
-    const tokens = await this.createSession(
-      user.id,
-      user.email,
-      user.role.name,
-    );
     await this.issueEmailVerification(user.id, user.email, user.name);
     if (this.mailing?.sendWelcomeEmail) {
       await this.mailing
@@ -103,7 +101,8 @@ export class AuthService {
         isEmailVerified: Boolean(user.emailVerifiedAt),
         role: user.role.name,
       },
-      ...tokens,
+      message:
+        'Registration successful. Please verify your email address before logging in.',
     };
   }
 
@@ -131,6 +130,9 @@ export class AuthService {
           ? 'Account is Suspended'
           : 'Account is Disabled',
       );
+    }
+    if (!user.emailVerifiedAt) {
+      throw new UnauthorizedException(EMAIL_VERIFICATION_REQUIRED_MESSAGE);
     }
 
     const tokens = await this.createSession(
@@ -169,7 +171,8 @@ export class AuthService {
     }
     if (
       record.expiresAt <= new Date() ||
-      !this.isUserAccountActive(record.user)
+      !this.isUserAccountActive(record.user) ||
+      !record.user.emailVerifiedAt
     ) {
       throw new UnauthorizedException('Invalid refresh token');
     }

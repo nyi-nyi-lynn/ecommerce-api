@@ -38,6 +38,16 @@ const AUTH_SESSION_EXAMPLE = {
     '550e8400-e29b-41d4-a716-446655440000.abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ',
 };
 
+const AUTH_REGISTRATION_EXAMPLE = {
+  user: {
+    ...AUTH_USER_EXAMPLE,
+    emailVerifiedAt: null,
+    isEmailVerified: false,
+  },
+  message:
+    'Registration successful. Please verify your email address before logging in.',
+};
+
 const AUTH_LOGIN_EXAMPLE = {
   user: {
     ...AUTH_USER_EXAMPLE,
@@ -70,10 +80,10 @@ export class AuthController {
   @ApiDocumentEndpoint({
     summary: 'Register a customer',
     description:
-      'Creates a customer account. Password hashes are never returned.',
+      'Creates an unverified customer account and sends welcome and email verification messages. Authentication tokens are not issued until the email is verified.',
     successStatus: 201,
     errors: [400, 409, 500],
-    successExample: AUTH_SESSION_EXAMPLE,
+    successExample: AUTH_REGISTRATION_EXAMPLE,
   })
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);

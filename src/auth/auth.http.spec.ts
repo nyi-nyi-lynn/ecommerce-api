@@ -42,6 +42,7 @@ describe('Auth and Categories HTTP integration (isolated Prisma)', () => {
     roleId: ROLE_CUSTOMER,
     role: { name: 'CUSTOMER' },
     isActive: true,
+    emailVerifiedAt: new Date('2025-01-03T00:00:00Z'),
     createdAt: new Date('2025-01-01T00:00:00Z'),
     updatedAt: new Date('2025-01-02T00:00:00Z'),
   };
@@ -245,10 +246,16 @@ describe('Auth and Categories HTTP integration (isolated Prisma)', () => {
       })
       .expect(201);
     expect(registration.body.data).toMatchObject({
-      user: { name: 'New Customer', role: 'CUSTOMER' },
-      accessToken: expect.any(String),
-      refreshToken: expect.any(String),
+      user: {
+        name: 'New Customer',
+        role: 'CUSTOMER',
+        emailVerifiedAt: null,
+        isEmailVerified: false,
+      },
+      message: expect.stringContaining('verify your email'),
     });
+    expect(registration.body.data).not.toHaveProperty('accessToken');
+    expect(registration.body.data).not.toHaveProperty('refreshToken');
   });
 
   it('logs in, rotates over HTTP, rejects the old token, and logs out with 204', async () => {
