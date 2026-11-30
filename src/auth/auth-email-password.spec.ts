@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { BadRequestException, INestApplication, ValidationPipe } from '@nestjs/common';
+import {
+  BadRequestException,
+  INestApplication,
+  NotFoundException,
+  ValidationPipe,
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -269,20 +274,33 @@ describe('AuthService: Email Verification, Forgot Password & Reset Password', ()
       await expect(service.verifyEmail(expiredToken)).rejects.toThrow(BadRequestException);
     });
 
-    it('resends verification without leaking account existence', async () => {
+    it('resends verification for an unverified account and rejects missing or verified accounts', async () => {
       const existingRes = await service.resendVerification(user.email);
-      const missingRes = await service.resendVerification('missing@example.test');
+      expect(existingRes).toEqual({
+        message: 'Verification email sent successfully.',
+      });
+      await expect(
+        service.resendVerification('missing@example.test'),
+      ).rejects.toThrow('Account not found.');
 
-      expect(existingRes).toEqual(missingRes);
+      user.emailVerifiedAt = new Date();
+      await expect(service.resendVerification(user.email)).rejects.toThrow(
+        'Email is already verified.',
+      );
+
       expect(mailing.sendEmailVerification).toHaveBeenCalledTimes(1);
     });
   });
 
   describe('Forgot Password', () => {
-    it('returns identical generic response for existing and non-existing accounts and invalidates old tokens', async () => {
+    it('returns a success response for existing accounts and rejects missing accounts', async () => {
       const r1 = await service.forgotPassword(user.email);
-      const r2 = await service.forgotPassword('nobody@example.test');
-      expect(r1).toEqual(r2);
+      expect(r1).toEqual({
+        message: 'Password reset email sent successfully.',
+      });
+      await expect(
+        service.forgotPassword('nobody@example.test'),
+      ).rejects.toThrow('Account not found.');
       expect(resetTokens).toHaveLength(1);
       expect(mailing.sendPasswordReset).toHaveBeenCalledTimes(1);
 
@@ -311,7 +329,7 @@ describe('AuthService: Email Verification, Forgot Password & Reset Password', ()
         confirmPassword: 'NewSecurePassword123',
       });
 
-      expect(res.message).toContain('Password has been reset');
+      expect(res.message).toBe('Password reset successfully.');
       expect((res as any).accessToken).toBeUndefined();
       expect((res as any).refreshToken).toBeUndefined();
       expect(user.passwordHash).toBe('$2b$12$new-hashed-password');
@@ -404,13 +422,13 @@ describe('Auth email/password HTTP endpoints & rate limiting', () => {
         emailVerifiedAt: new Date('2026-11-19T10:00:00Z'),
       }),
       resendVerification: vi.fn().mockResolvedValue({
-        message: 'If an eligible account exists for this email, a verification link has been sent.',
+        message: 'Verification email sent successfully.',
       }),
       forgotPassword: vi.fn().mockResolvedValue({
-        message: 'If an account exists for this email, a password reset link has been sent.',
+        message: 'Password reset email sent successfully.',
       }),
       resetPassword: vi.fn().mockResolvedValue({
-        message: 'Password has been reset successfully. Please log in with your new password.',
+        message: 'Password reset successfully.',
       }),
     };
 
@@ -468,6 +486,36 @@ describe('Auth email/password HTTP endpoints & rate limiting', () => {
 
     expect(res.status).toBe(400);
     expect(authService.resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('returns the requested account errors in the standard HTTP envelope', async () => {
+    authService.resendVerification.mockRejectedValueOnce(
+      new NotFoundException('Account not found.'),
+    );
+    const resend = await request(app.getHttpServer())
+      .post('/api/auth/resend-verification')
+      .send({ email: 'unknown@example.test' });
+
+    expect(resend.status).toBe(404);
+    expect(resend.body).toMatchObject({
+      success: false,
+      statusCode: 404,
+      message: 'Account not found.',
+    });
+
+    authService.forgotPassword.mockRejectedValueOnce(
+      new NotFoundException('Account not found.'),
+    );
+    const forgot = await request(app.getHttpServer())
+      .post('/api/auth/forgot-password')
+      .send({ email: 'unknown@example.test' });
+
+    expect(forgot.status).toBe(404);
+    expect(forgot.body).toMatchObject({
+      success: false,
+      statusCode: 404,
+      message: 'Account not found.',
+    });
   });
 
   it('rate-limits repeated forgot-password and resend-verification requests (429)', async () => {

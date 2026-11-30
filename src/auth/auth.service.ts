@@ -3,6 +3,7 @@ import {
   ConflictException,
   Injectable,
   Logger,
+  NotFoundException,
   Optional,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -30,9 +31,11 @@ import {
 } from '../modules/mailing/mailing.constants.js';
 
 const RESEND_VERIFICATION_GENERIC_MESSAGE =
-  'If an eligible account exists for this email, a verification link has been sent.';
+  'Verification email sent successfully.';
 const FORGOT_PASSWORD_GENERIC_MESSAGE =
-  'If an account exists for this email, a password reset link has been sent.';
+  'Password reset email sent successfully.';
+const ACCOUNT_NOT_FOUND_MESSAGE = 'Account not found.';
+const EMAIL_ALREADY_VERIFIED_MESSAGE = 'Email is already verified.';
 const INVALID_VERIFICATION_TOKEN_MESSAGE =
   'Invalid or expired verification token.';
 const INVALID_RESET_TOKEN_MESSAGE =
@@ -330,12 +333,14 @@ export class AuthService {
       },
     });
 
-    if (user && this.isUserAccountActive(user) && !user.emailVerifiedAt) {
-      await this.issueEmailVerification(user.id, user.email, user.name);
-    } else {
-      // Constant-work token generation to reduce timing differences.
-      this.newOpaqueToken();
+    if (!user || !this.isUserAccountActive(user)) {
+      throw new NotFoundException(ACCOUNT_NOT_FOUND_MESSAGE);
     }
+    if (user.emailVerifiedAt) {
+      throw new BadRequestException(EMAIL_ALREADY_VERIFIED_MESSAGE);
+    }
+
+    await this.issueEmailVerification(user.id, user.email, user.name);
 
     return { message: RESEND_VERIFICATION_GENERIC_MESSAGE };
   }
@@ -352,48 +357,49 @@ export class AuthService {
       },
     });
 
+    if (!user || !this.isUserAccountActive(user)) {
+      throw new NotFoundException(ACCOUNT_NOT_FOUND_MESSAGE);
+    }
+
     const generated = this.newOpaqueToken();
+    const now = new Date();
+    const ttlMinutes =
+      this.mailing?.getPasswordResetTtlMinutes() ??
+      DEFAULT_PASSWORD_RESET_TTL_MINUTES;
+    const expiresAt = new Date(now.getTime() + ttlMinutes * 60_000);
 
-    if (user && this.isUserAccountActive(user)) {
-      const now = new Date();
-      const ttlMinutes =
-        this.mailing?.getPasswordResetTtlMinutes() ??
-        DEFAULT_PASSWORD_RESET_TTL_MINUTES;
-      const expiresAt = new Date(now.getTime() + ttlMinutes * 60_000);
-
-      await this.prisma.$transaction(
-        async (tx) => {
-          await tx.passwordResetToken.updateMany({
-            where: { userId: user.id, usedAt: null },
-            data: { usedAt: now },
-          });
-          await tx.passwordResetToken.create({
-            data: {
-              userId: user.id,
-              tokenHash: generated.hash,
-              expiresAt,
-            },
-          });
-        },
-        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
-      );
-
-      if (this.mailing) {
-        const resetUrl = this.mailing.buildFrontendUrl('/reset-password', {
-          token: generated.value,
+    await this.prisma.$transaction(
+      async (tx) => {
+        await tx.passwordResetToken.updateMany({
+          where: { userId: user.id, usedAt: null },
+          data: { usedAt: now },
         });
-        await this.mailing
-          .sendPasswordReset(user.email, {
-            recipientName: user.name,
-            resetUrl,
-            expiresInMinutes: ttlMinutes,
-          })
-          .catch(() => {
-            this.logger.warn(
-              `Password reset email dispatch failed for user ${user.id}.`,
-            );
-          });
-      }
+        await tx.passwordResetToken.create({
+          data: {
+            userId: user.id,
+            tokenHash: generated.hash,
+            expiresAt,
+          },
+        });
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+    );
+
+    if (this.mailing) {
+      const resetUrl = this.mailing.buildFrontendUrl('/reset-password', {
+        token: generated.value,
+      });
+      await this.mailing
+        .sendPasswordReset(user.email, {
+          recipientName: user.name,
+          resetUrl,
+          expiresInMinutes: ttlMinutes,
+        })
+        .catch(() => {
+          this.logger.warn(
+            `Password reset email dispatch failed for user ${user.id}.`,
+          );
+        });
     }
 
     return { message: FORGOT_PASSWORD_GENERIC_MESSAGE };
@@ -465,8 +471,7 @@ export class AuthService {
     );
 
     return {
-      message:
-        'Password has been reset successfully. Please log in with your new password.',
+      message: 'Password reset successfully.',
     };
   }
 

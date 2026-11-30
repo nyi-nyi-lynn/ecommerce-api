@@ -8,9 +8,14 @@ import {
 type DocumentEndpointOptions = {
   summary: string;
   description: string;
+  path?: string;
   successStatus?: 200 | 201 | 204;
   errors?: number[];
   successExample?: unknown;
+  errorExamples?: Record<
+    number,
+    { message: string | string[]; error?: string }
+  >;
 };
 
 const successSchema = {
@@ -62,6 +67,7 @@ const statusDescriptions: Record<number, string> = {
 /** Documents the application's global success/error envelope for one route. */
 export function ApiDocumentEndpoint(options: DocumentEndpointOptions) {
   const successStatus = options.successStatus ?? 200;
+  const path = options.path ?? '/api/example';
   const responses: ApiResponseOptions[] = [
     {
       status: successStatus,
@@ -75,35 +81,42 @@ export function ApiDocumentEndpoint(options: DocumentEndpointOptions) {
           success: true,
           data: options.successExample ?? {},
           timestamp: '2026-10-30T08:00:00.000Z',
-          path: '/api/example',
+          path,
         },
       }),
     },
-    ...(options.errors ?? []).map((status) => ({
-      status,
-      description: statusDescriptions[status] ?? 'Request failed.',
-      schema: errorSchema,
-      example: {
-        success: false,
-        statusCode: status,
-        message: statusDescriptions[status] ?? 'Request failed.',
-        error:
-          (
-            {
-              400: 'Bad Request',
-              401: 'Unauthorized',
-              403: 'Forbidden',
-              404: 'Not Found',
-              409: 'Conflict',
-              422: 'Unprocessable Entity',
-              429: 'Too Many Requests',
-              500: 'Internal Server Error',
-            } as Record<number, string>
-          )[status] ?? 'Error',
-        timestamp: '2026-10-30T08:00:00.000Z',
-        path: '/api/example',
-      },
-    })),
+    ...(options.errors ?? []).map((status) => {
+      const configuredExample = options.errorExamples?.[status];
+      const defaultError =
+        (
+          {
+            400: 'Bad Request',
+            401: 'Unauthorized',
+            403: 'Forbidden',
+            404: 'Not Found',
+            409: 'Conflict',
+            422: 'Unprocessable Entity',
+            429: 'Too Many Requests',
+            500: 'Internal Server Error',
+          } as Record<number, string>
+        )[status] ?? 'Error';
+      return {
+        status,
+        description: statusDescriptions[status] ?? 'Request failed.',
+        schema: errorSchema,
+        example: {
+          success: false,
+          statusCode: status,
+          message:
+            configuredExample?.message ??
+            statusDescriptions[status] ??
+            'Request failed.',
+          error: configuredExample?.error ?? defaultError,
+          timestamp: '2026-10-30T08:00:00.000Z',
+          path,
+        },
+      };
+    }),
   ];
 
   return applyDecorators(

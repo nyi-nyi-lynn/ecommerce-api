@@ -137,8 +137,12 @@ export class AuthController {
     summary: 'Verify email address',
     description:
       'Consumes a single-use email verification token and marks the user email as verified.',
+    path: '/api/auth/verify-email',
     successStatus: 200,
     errors: [400, 429, 500],
+    errorExamples: {
+      400: { message: 'Invalid or expired verification token.' },
+    },
     successExample: {
       verified: true,
       emailVerifiedAt: '2026-11-19T10:00:00.000Z',
@@ -154,12 +158,16 @@ export class AuthController {
   @ApiDocumentEndpoint({
     summary: 'Resend verification email',
     description:
-      'Issues a fresh email verification link for unverified active accounts. Always returns a generic response to prevent email enumeration.',
+      'Issues a fresh email verification link for an unverified active account.',
+    path: '/api/auth/resend-verification',
     successStatus: 200,
-    errors: [400, 429, 500],
+    errors: [400, 404, 429, 500],
+    errorExamples: {
+      400: { message: 'Email is already verified.' },
+      404: { message: 'Account not found.' },
+    },
     successExample: {
-      message:
-        'If an eligible account exists for this email, a verification link has been sent.',
+      message: 'Verification email sent successfully.',
     },
   })
   resendVerification(@Body() dto: ResendVerificationDto) {
@@ -172,12 +180,15 @@ export class AuthController {
   @ApiDocumentEndpoint({
     summary: 'Request password reset',
     description:
-      'Generates a single-use password reset token and emails a reset link when an active account matches. Always returns a generic response.',
+      'Generates a single-use password reset token and emails a reset link for an active account.',
+    path: '/api/auth/forgot-password',
     successStatus: 200,
-    errors: [400, 429, 500],
+    errors: [400, 404, 429, 500],
+    errorExamples: {
+      404: { message: 'Account not found.' },
+    },
     successExample: {
-      message:
-        'If an account exists for this email, a password reset link has been sent.',
+      message: 'Password reset email sent successfully.',
     },
   })
   forgotPassword(@Body() dto: ForgotPasswordDto) {
@@ -191,11 +202,14 @@ export class AuthController {
     summary: 'Reset password',
     description:
       'Validates a single-use reset token, updates the password hash, and revokes all active refresh-token sessions for the user.',
+    path: '/api/auth/reset-password',
     successStatus: 200,
     errors: [400, 429, 500],
+    errorExamples: {
+      400: { message: 'Invalid or expired password reset token.' },
+    },
     successExample: {
-      message:
-        'Password has been reset successfully. Please log in with your new password.',
+      message: 'Password reset successfully.',
     },
   })
   resetPassword(@Body() dto: ResetPasswordDto) {
