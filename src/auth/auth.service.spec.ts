@@ -130,6 +130,28 @@ describe('AuthService refresh sessions', () => {
     expect(first.refreshToken).not.toBe(second.refreshToken);
   });
 
+  it('allows a verified ADMIN seed account to log in through the same verification rule', async () => {
+    prisma.user.findUnique.mockResolvedValueOnce({
+      ...user,
+      roleId: '00000000-0000-4000-8000-000000000001',
+      role: {
+        name: 'ADMIN',
+        permissions: [{ permission: { code: 'user:manage' } }],
+      },
+    });
+
+    const result = await service.login({
+      email: 'admin@example.com',
+      password: 'password123',
+    });
+
+    expect(result).toMatchObject({
+      accessToken: 'access.jwt',
+      user: { role: 'ADMIN', isEmailVerified: true },
+    });
+    expect(stored).toHaveLength(1);
+  });
+
   it('returns current role permission codes on login without exposing the password hash', async () => {
     const result = await service.login({
       email: user.email,

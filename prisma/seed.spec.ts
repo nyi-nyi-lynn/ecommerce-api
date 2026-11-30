@@ -9,6 +9,7 @@ import {
   customerPermissionCodes,
   permissionDefinitions,
   productDefinitions,
+  SEED_EMAIL_VERIFIED_AT,
   seedData,
   staffPermissionCodes,
   userDefinitions,
@@ -63,6 +64,7 @@ type MemoryState = {
       roleName: string;
       passwordHash: string;
       isActive: boolean;
+      emailVerifiedAt: Date | null;
     }
   >;
   categories: Map<string, CategoryRow>;
@@ -176,6 +178,7 @@ function createMemoryPrisma() {
           passwordHash: string;
           roleId: string;
           isActive?: boolean;
+          emailVerifiedAt?: Date | null;
         };
       }) => {
         const roleName = [...state.roles.values()].find(
@@ -196,9 +199,24 @@ function createMemoryPrisma() {
           roleName,
           passwordHash: data.passwordHash,
           isActive: data.isActive ?? true,
+          emailVerifiedAt: data.emailVerifiedAt ?? null,
         };
         state.users.set(data.email, row);
         return { id: row.id, role: { name: roleName } };
+      },
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: { emailVerifiedAt?: Date | null };
+      }) => {
+        const row = [...state.users.values()].find(
+          (user) => user.id === where.id,
+        );
+        if (!row) throw new Error('Missing user');
+        Object.assign(row, data);
+        return row;
       },
     },
     category: {
@@ -448,6 +466,7 @@ describe('development seed', () => {
         (user) =>
           user.passwordHash !== testInput &&
           user.isActive &&
+          user.emailVerifiedAt?.getTime() === SEED_EMAIL_VERIFIED_AT.getTime() &&
           typeof user.phone === 'string' &&
           user.phone.length > 0,
       ),
@@ -547,6 +566,35 @@ describe('development seed', () => {
       preservedStock.quantity,
     );
     expect([...state.cartItems.values()][0]?.quantity).toBe(4);
+  });
+
+  it('verifies existing seed users without overwriting their passwords or roles', async () => {
+    const { prisma, state } = createMemoryPrisma();
+    const testInput = 'x'.repeat(16);
+
+    await seedData(prisma, testInput);
+
+    const admin = state.users.get('admin@example.com');
+    const customer = state.users.get('ayeaye@example.com');
+    if (!admin || !customer) {
+      throw new Error('Expected seed users were not created.');
+    }
+
+    admin.emailVerifiedAt = null;
+    admin.passwordHash = 'user-managed-password-hash';
+    const adminRole = admin.roleName;
+
+    await seedData(prisma, testInput);
+
+    expect(state.users.size).toBe(userDefinitions.length);
+    expect(admin.emailVerifiedAt?.getTime()).toBe(
+      SEED_EMAIL_VERIFIED_AT.getTime(),
+    );
+    expect(admin.passwordHash).toBe('user-managed-password-hash');
+    expect(admin.roleName).toBe(adminRole);
+    expect(customer.emailVerifiedAt?.getTime()).toBe(
+      SEED_EMAIL_VERIFIED_AT.getTime(),
+    );
   });
 
   it('backfills missing imageUrl, brandId, and originalPrice on legacy seed rows while preserving existing Cloudinary imagePublicId records', async () => {

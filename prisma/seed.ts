@@ -70,6 +70,10 @@ const DEVELOPMENT_PASSWORD_MIN_LENGTH = 8;
 const DEVELOPMENT_PASSWORD_MAX_LENGTH = 72;
 const INITIAL_STOCK_NOTE = 'Development seed initial stock';
 
+// Seed accounts are intentionally verified so they can be used immediately in
+// development while production/customer accounts still follow email verification.
+export const SEED_EMAIL_VERIFIED_AT = new Date('2026-01-01T00:00:00.000Z');
+
 export const roleDefinitions = [
   [
     'ADMIN',
@@ -1448,6 +1452,10 @@ export async function seedData(
               `Seed conflict: ${definition.email} has role ${user.role.name}; expected ${definition.role}. No user fields were changed.`,
             );
           }
+          await tx.user.update({
+            where: { id: user.id },
+            data: { emailVerifiedAt: new Date(SEED_EMAIL_VERIFIED_AT) },
+          });
         } else {
           try {
             user = await tx.user.create({
@@ -1458,6 +1466,7 @@ export async function seedData(
                 passwordHash,
                 roleId: expectedRole.id,
                 isActive: definition.isActive,
+                emailVerifiedAt: new Date(SEED_EMAIL_VERIFIED_AT),
               },
               select: { id: true, role: { select: { name: true } } },
             });
