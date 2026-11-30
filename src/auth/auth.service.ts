@@ -475,13 +475,13 @@ export class AuthService {
     };
   }
 
-  private async issueEmailVerification(
+  async issueEmailVerification(
     userId: string,
     email: string,
     name: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (!this.prisma.emailVerificationToken) {
-      return;
+      return false;
     }
 
     const now = new Date();
@@ -519,10 +519,12 @@ export class AuthService {
           expiresInMinutes: ttlMinutes,
         });
       }
+      return true;
     } catch {
       this.logger.warn(
         `Email verification issuance failed for user ${userId}; account remains active.`,
       );
+      return false;
     }
   }
 

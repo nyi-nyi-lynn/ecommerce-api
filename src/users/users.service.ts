@@ -17,6 +17,7 @@ import { CreateUserDto } from './dto/create-user.dto.js';
 import { QueryUsersDto } from './dto/query-users.dto.js';
 import { UpdateProfileDto } from './dto/update-profile.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
+import { AuthService } from '../auth/auth.service.js';
 
 export const SAFE_USER_SELECT = {
   id: true,
@@ -41,7 +42,10 @@ const CRITICAL_ADMIN_PERMISSION = 'role:manage';
 
 @Injectable()
 export class UsersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly authService: AuthService,
+  ) {}
 
   async listUsers(query: QueryUsersDto) {
     const { page, limit, skip } = resolvePaginationParams(query);
@@ -147,7 +151,7 @@ export class UsersService {
     const status = dto.status ?? UserStatus.ACTIVE;
 
     try {
-      return await this.prisma.user.create({
+      const user = await this.prisma.user.create({
         data: {
           name: dto.name,
           email: dto.email,
@@ -156,9 +160,24 @@ export class UsersService {
           roleId: dto.roleId,
           status,
           isActive: status === UserStatus.ACTIVE,
+          emailVerifiedAt: null,
         },
         select: SAFE_USER_SELECT,
       });
+
+      const verificationEmailSent =
+        await this.authService.issueEmailVerification(
+          user.id,
+          user.email,
+          user.name,
+        );
+
+      return {
+        user,
+        message:
+          'User created successfully. Email verification is required.',
+        verificationEmailSent,
+      };
     } catch (error) {
       if (hasPrismaErrorCode(error, 'P2002')) {
         throw new ConflictException('Email or phone is already in use.');

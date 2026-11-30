@@ -28,6 +28,7 @@ describe('UsersService', () => {
   let users: any[];
   let roles: any[];
   let refreshTokens: any[];
+  let authService: { issueEmailVerification: ReturnType<typeof vi.fn> };
 
   const toSafeUser = (u: any, role: any) => ({
     id: u.id,
@@ -278,7 +279,10 @@ describe('UsersService', () => {
       $transaction: vi.fn(async (cb: any) => cb(prisma)),
     };
 
-    service = new UsersService(prisma);
+    authService = {
+      issueEmailVerification: vi.fn().mockResolvedValue(true),
+    };
+    service = new UsersService(prisma, authService as any);
   });
 
   describe('listUsers', () => {
@@ -358,12 +362,36 @@ describe('UsersService', () => {
         password: 'Password123!',
         roleId: ROLE_STAFF,
       });
-      expect(created.email).toBe('newstaff@example.com');
-      expect(created.status).toBe(UserStatus.ACTIVE);
-      expect(created.isActive).toBe(true);
-      expect(created).not.toHaveProperty('passwordHash');
+      expect(created.user.email).toBe('newstaff@example.com');
+      expect(created.user.status).toBe(UserStatus.ACTIVE);
+      expect(created.user.isActive).toBe(true);
+      expect(created.user).not.toHaveProperty('passwordHash');
+      expect(created.message).toContain('Email verification is required.');
+      expect(created.verificationEmailSent).toBe(true);
       const stored = users.find((u) => u.email === 'newstaff@example.com');
       expect(stored.passwordHash).toBe('$2b$12$hashedpassword');
+      expect(stored.emailVerifiedAt).toBeNull();
+      expect(authService.issueEmailVerification).toHaveBeenCalledWith(
+        stored.id,
+        stored.email,
+        stored.name,
+      );
+    });
+
+    it('keeps the created user unverified when verification email delivery fails', async () => {
+      authService.issueEmailVerification.mockResolvedValueOnce(false);
+
+      const created = await service.createUser({
+        name: 'Email Failure User',
+        email: 'emailfailure@example.com',
+        password: 'Password123!',
+        roleId: ROLE_CUSTOMER,
+      });
+
+      const stored = users.find((u) => u.email === 'emailfailure@example.com');
+      expect(stored.emailVerifiedAt).toBeNull();
+      expect(created.verificationEmailSent).toBe(false);
+      expect(created.user).not.toHaveProperty('passwordHash');
     });
 
     it('rejects duplicate email with ConflictException', async () => {

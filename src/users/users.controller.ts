@@ -50,6 +50,12 @@ const USER_EXAMPLE = {
   },
 };
 
+const CREATE_USER_RESPONSE_EXAMPLE = {
+  user: USER_EXAMPLE,
+  message: 'User created successfully. Email verification is required.',
+  verificationEmailSent: true,
+};
+
 @Controller('users')
 @UseGuards(JwtAuthGuard)
 @ApiTags('Users')
@@ -140,10 +146,10 @@ export class UsersController {
   @Throttle(RATE_LIMIT_POLICIES.ADMIN_WRITE)
   @ApiDocumentEndpoint({
     summary: 'Create user',
-    description: `Creates a user account with a hashed password and assigned role. ${DYNAMIC_RBAC_DESCRIPTION}`,
+    description: `Creates an unverified user account, sends an email verification link, and assigns the requested role. The account must be verified before login. ${DYNAMIC_RBAC_DESCRIPTION}`,
     successStatus: 201,
     errors: [400, 401, 403, 404, 409, 429, 500],
-    successExample: USER_EXAMPLE,
+    successExample: CREATE_USER_RESPONSE_EXAMPLE,
   })
   createUser(@Body() dto: CreateUserDto) {
     return this.usersService.createUser(dto);

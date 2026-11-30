@@ -4,6 +4,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import request from 'supertest';
 import { createTestHttpApp } from '../../test/helpers/create-test-http-app.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { AuthService } from '../auth/auth.service.js';
 import { UserStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PermissionsGuard } from '../rbac/permissions.guard.js';
@@ -187,6 +188,12 @@ describe('Users HTTP', () => {
       controllers: [UsersController],
       providers: [
         UsersService,
+        {
+          provide: AuthService,
+          useValue: {
+            issueEmailVerification: vi.fn().mockResolvedValue(true),
+          },
+        },
         JwtAuthGuard,
         PermissionsGuard,
         Reflector,
@@ -250,6 +257,30 @@ describe('Users HTTP', () => {
       .get(`/api/users/${USER_MISSING}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(404);
+  });
+
+  it('reports that an admin-created account requires email verification', async () => {
+    const adminToken = await signToken(USER_ADMIN, 'ADMIN');
+
+    const res = await request(app.getHttpServer())
+      .post('/api/users')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        name: 'New Customer',
+        email: 'newcustomer@example.com',
+        password: 'Password123!',
+        roleId: ROLE_CUSTOMER,
+      })
+      .expect(201);
+
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.message).toContain(
+      'Email verification is required.',
+    );
+    expect(res.body.data.verificationEmailSent).toBe(true);
+    expect(res.body.data.user.email).toBe('newcustomer@example.com');
+    expect(res.body.data.user).not.toHaveProperty('passwordHash');
+    expect(res.body.data).not.toHaveProperty('verificationToken');
   });
 
   it('rejects mass assignment on POST /api/users and PATCH /api/users/:id', async () => {
