@@ -8,6 +8,7 @@ import {
 import { isUUID } from 'class-validator';
 import { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { INTERACTIVE_TRANSACTION_OPTIONS } from '../prisma/prisma.transaction-options.js';
 import { AddCartItemDto, MAX_CART_INT } from './dto/add-cart-item.dto.js';
 import { UpdateCartItemDto } from './dto/update-cart-item.dto.js';
 
@@ -99,7 +100,7 @@ export class CartService {
           'Cart item quantity exceeds the supported maximum.',
         );
       }
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
 
     return this.getCart(userId);
   }
@@ -117,7 +118,7 @@ export class CartService {
       });
       if (result.count === 0)
         throw new NotFoundException('Cart item not found.');
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
     return this.getCart(userId);
   }
 
@@ -132,7 +133,7 @@ export class CartService {
       });
       if (result.count === 0)
         throw new NotFoundException('Cart item not found.');
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
     return this.getCart(userId);
   }
 
@@ -141,7 +142,7 @@ export class CartService {
     await this.prisma.$transaction(async (tx) => {
       const cart = await this.lockCart(tx, userId);
       if (cart) await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
     return { items: [], subtotal: new Prisma.Decimal(0) };
   }
 

@@ -13,6 +13,7 @@ import {
 import { hasPrismaErrorCode } from '../common/prisma/prisma-error.util.js';
 import { UploadsService } from '../modules/uploads/uploads.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { INTERACTIVE_TRANSACTION_OPTIONS } from '../prisma/prisma.transaction-options.js';
 import type { CreateCmsDocumentDto } from './dto/create-cms-document.dto.js';
 import type { QueryCmsDocumentsDto } from './dto/query-cms-documents.dto.js';
 import type { CreateCmsSectionDto } from './dto/create-cms-section.dto.js';
@@ -154,6 +155,7 @@ export class CmsService {
           });
           return { updated, previous };
         },
+        INTERACTIVE_TRANSACTION_OPTIONS,
       );
       if (
         uploaded &&
@@ -198,7 +200,7 @@ export class CmsService {
       ].filter((value): value is string => Boolean(value));
       await tx.cmsDocument.delete({ where: { id } });
       return publicIds;
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
     await this.cleanupManyIfUnreferenced(assets);
     return { id, deleted: true };
   }
@@ -329,7 +331,7 @@ export class CmsService {
             imagePublicId: uploaded?.public_id ?? null,
           },
         });
-      });
+      }, INTERACTIVE_TRANSACTION_OPTIONS);
     } catch (error: unknown) {
       await this.cleanupUploaded(uploaded);
       if (hasPrismaErrorCode(error, 'P2002'))
@@ -402,6 +404,7 @@ export class CmsService {
           });
           return { updated, previous };
         },
+        INTERACTIVE_TRANSACTION_OPTIONS,
       );
       if (
         uploaded &&
@@ -455,7 +458,7 @@ export class CmsService {
         where: { documentId },
         orderBy: [{ position: 'asc' }, { id: 'asc' }],
       });
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
   }
 
   async deleteSection(id: string) {
@@ -482,7 +485,7 @@ export class CmsService {
       ].filter((value): value is string => Boolean(value));
       await tx.cmsSection.delete({ where: { id } });
       return publicIds;
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
     await this.cleanupManyIfUnreferenced(assets);
     return { id, deleted: true };
   }
@@ -544,7 +547,7 @@ export class CmsService {
             content: content as Prisma.InputJsonValue,
           },
         });
-      });
+      }, INTERACTIVE_TRANSACTION_OPTIONS);
     } catch (error: unknown) {
       await this.cleanupUploaded(uploaded);
       if (hasPrismaErrorCode(error, 'P2002'))
@@ -639,7 +642,7 @@ export class CmsService {
             previousPublicId: prevId,
             nextPublicId: nextId,
           };
-        });
+        }, INTERACTIVE_TRANSACTION_OPTIONS);
       if (previousPublicId && previousPublicId !== nextPublicId) {
         await this.cleanupIfUnreferenced(previousPublicId);
       }
@@ -700,7 +703,7 @@ export class CmsService {
         where: { sectionId },
         orderBy: [{ position: 'asc' }, { id: 'asc' }],
       });
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
   }
 
   async deleteItem(id: string) {
@@ -718,7 +721,7 @@ export class CmsService {
           throw new NotFoundException('CMS section item not found.');
         throw error;
       }
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
     const imagePublicId = this.extractItemImagePublicId(deleted.content);
     if (imagePublicId) await this.cleanupIfUnreferenced(imagePublicId);
     return deleted;

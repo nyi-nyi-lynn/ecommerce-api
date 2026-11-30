@@ -8,6 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { INTERACTIVE_TRANSACTION_OPTIONS } from '../prisma/prisma.transaction-options.js';
 import { JwtService } from '@nestjs/jwt';
 import {
   createHash,
@@ -217,7 +218,10 @@ export class AuthService {
           if (claimed.count !== 1) throw new Error('REFRESH_TOKEN_CLAIM_LOST');
           return true;
         },
-        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+        {
+          ...INTERACTIVE_TRANSACTION_OPTIONS,
+          isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+        },
       )
       .catch(async (error: unknown) => {
         if (
@@ -311,7 +315,10 @@ export class AuthService {
 
         return effectiveVerifiedAt;
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      {
+        ...INTERACTIVE_TRANSACTION_OPTIONS,
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      },
     );
 
     return {
@@ -382,7 +389,10 @@ export class AuthService {
           },
         });
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      {
+        ...INTERACTIVE_TRANSACTION_OPTIONS,
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      },
     );
 
     if (this.mailing) {
@@ -467,7 +477,10 @@ export class AuthService {
           data: { revokedAt: now },
         });
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      {
+        ...INTERACTIVE_TRANSACTION_OPTIONS,
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      },
     );
 
     return {
@@ -506,7 +519,10 @@ export class AuthService {
             },
           });
         },
-        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+        {
+          ...INTERACTIVE_TRANSACTION_OPTIONS,
+          isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+        },
       );
 
       if (this.mailing) {

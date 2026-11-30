@@ -359,6 +359,7 @@ describe('RbacService', () => {
 
     // Verify ReadCommitted transaction isolation and deterministic ascending role lock order
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      maxWait: 10_000,
       isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
     });
     for (const lockOrder of lockedRoleOrders) {

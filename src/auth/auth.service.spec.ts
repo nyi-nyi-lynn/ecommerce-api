@@ -289,6 +289,7 @@ describe('AuthService refresh sessions', () => {
     expect(stored[0].revokedAt).toBeInstanceOf(Date);
     expect(stored[0].replacedByTokenId).toBe(stored[1].id);
     expect(prisma.$transaction.mock.calls[0][1]).toEqual({
+      maxWait: 10_000,
       isolationLevel: 'ReadCommitted',
     });
     await expect(service.refresh(initial.refreshToken)).rejects.toBeInstanceOf(

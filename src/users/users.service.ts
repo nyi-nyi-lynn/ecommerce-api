@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, UserStatus } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { INTERACTIVE_TRANSACTION_OPTIONS } from '../prisma/prisma.transaction-options.js';
 import {
   buildPaginatedResponse,
   resolvePaginationParams,
@@ -302,7 +303,10 @@ export class UsersService {
           select: SAFE_USER_SELECT,
         });
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      {
+        ...INTERACTIVE_TRANSACTION_OPTIONS,
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      },
     );
   }
 
@@ -358,7 +362,10 @@ export class UsersService {
 
         return updated;
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      {
+        ...INTERACTIVE_TRANSACTION_OPTIONS,
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      },
     );
   }
 

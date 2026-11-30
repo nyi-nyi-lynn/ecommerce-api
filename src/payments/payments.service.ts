@@ -27,6 +27,7 @@ import {
   OrderPaymentStatus,
 } from './payment-status.rules.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { INTERACTIVE_TRANSACTION_OPTIONS } from '../prisma/prisma.transaction-options.js';
 import { QueryPaymentsDto } from './dto/query-payments.dto.js';
 import { RejectPaymentDto } from './dto/reject-payment.dto.js';
 import { SubmitManualPaymentDto } from './dto/submit-manual-payment.dto.js';
@@ -178,7 +179,10 @@ export class PaymentsService {
           });
           return createdAttempt;
         },
-        { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+        {
+          ...INTERACTIVE_TRANSACTION_OPTIONS,
+          isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+        },
       );
 
       await this.notifyPaymentEvent({
@@ -331,7 +335,10 @@ export class PaymentsService {
           select: attemptSelect,
         });
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+        {
+          ...INTERACTIVE_TRANSACTION_OPTIONS,
+          isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+        },
     );
 
     await this.notifyPaymentEvent({
@@ -411,7 +418,10 @@ export class PaymentsService {
           select: attemptSelect,
         });
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+        {
+          ...INTERACTIVE_TRANSACTION_OPTIONS,
+          isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+        },
     );
 
     await this.notifyPaymentEvent({
@@ -489,7 +499,10 @@ export class PaymentsService {
           select: attemptSelect,
         });
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+        {
+          ...INTERACTIVE_TRANSACTION_OPTIONS,
+          isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+        },
     );
 
     await this.notifyPaymentEvent({

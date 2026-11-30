@@ -26,6 +26,7 @@ import {
   orderPaymentStatusAfterCancel,
 } from '../payments/payment-status.rules.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { INTERACTIVE_TRANSACTION_OPTIONS } from '../prisma/prisma.transaction-options.js';
 import { StockService } from '../stock/stock.service.js';
 import { MailingService } from '../modules/mailing/mailing.service.js';
 import { CreateOrderDto } from './dto/create-order.dto.js';
@@ -100,7 +101,7 @@ export class OrdersService {
 
     const order = await this.prisma.$transaction(async (tx) => {
       return this.createOrderInTransaction(tx, userId, requested, dto);
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
     await this.notifyOrderCreated(order);
     return order;
   }
@@ -136,7 +137,7 @@ export class OrdersService {
       // Keep the Cart intact unless the Order and every stock movement succeed.
       await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
       return created;
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
     await this.notifyOrderCreated(order);
     return order;
   }
@@ -343,7 +344,10 @@ export class OrdersService {
           select: orderDetailSelect,
         });
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      {
+        ...INTERACTIVE_TRANSACTION_OPTIONS,
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      },
     );
 
     await this.notifyOrderStatusUpdated(updatedOrder, OrderStatus.PENDING);
@@ -397,7 +401,10 @@ export class OrdersService {
           select: orderDetailSelect,
         });
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted },
+      {
+        ...INTERACTIVE_TRANSACTION_OPTIONS,
+        isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted,
+      },
     );
 
     await this.notifyOrderStatusUpdated(updatedOrder, previousStatus);

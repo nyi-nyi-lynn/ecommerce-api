@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, StockMovementType } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { INTERACTIVE_TRANSACTION_OPTIONS } from '../prisma/prisma.transaction-options.js';
 import { AdjustStockDto } from './dto/adjust-stock.dto.js';
 import { InitializeStockDto } from './dto/initialize-stock.dto.js';
 import { QueryStockMovementsDto } from './dto/query-stock-movements.dto.js';
@@ -49,7 +50,7 @@ export class StockService {
           },
         });
         return stock;
-      });
+      }, INTERACTIVE_TRANSACTION_OPTIONS);
     } catch (error) {
       if (hasPrismaErrorCode(error, 'P2002')) {
         throw new ConflictException(
@@ -96,7 +97,7 @@ export class StockService {
         note: dto.note?.trim() || null,
       });
       return { stock: { productId, quantity: result.quantity }, movement };
-    });
+    }, INTERACTIVE_TRANSACTION_OPTIONS);
   }
 
   /** Consume on-hand stock for an order inside the caller's transaction. */

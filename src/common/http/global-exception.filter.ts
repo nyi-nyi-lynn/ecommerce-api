@@ -4,13 +4,16 @@ import {
   ExceptionFilter,
   HttpException,
   HttpStatus,
+  Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { STATUS_CODES } from 'node:http';
+import { randomUUID } from 'node:crypto';
 import { ThrottlerException, throttlerMessage } from '@nestjs/throttler';
 import { Prisma } from '../../generated/prisma/client.js';
 import { MulterError } from 'multer';
 import { DEFAULT_RATE_LIMIT_ERROR_MESSAGE } from '../rate-limit/rate-limit.constants.js';
+import type { AuthenticatedRequest } from '../../auth/interfaces/authenticated-request.interface.js';
 
 interface ErrorEnvelope {
   success: false;
@@ -23,11 +26,25 @@ interface ErrorEnvelope {
 
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(GlobalExceptionFilter.name);
+
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
-    const request = http.getRequest<Request>();
+    const request = http.getRequest<AuthenticatedRequest>();
     const response = http.getResponse<Response>();
     const errorInfo = this.getErrorInfo(exception);
+    const correlationId = this.getCorrelationId(request);
+    response.setHeader?.('x-request-id', correlationId);
+
+    if (this.shouldLog(exception, errorInfo.statusCode)) {
+      this.logUnexpectedError(
+        exception,
+        request,
+        errorInfo.statusCode,
+        correlationId,
+      );
+    }
+
     const envelope: ErrorEnvelope = {
       success: false,
       statusCode: errorInfo.statusCode,
@@ -38,6 +55,72 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     };
 
     response.status(errorInfo.statusCode).json(envelope);
+  }
+
+  private getCorrelationId(request: Request): string {
+    const header = request.headers?.['x-request-id'];
+    if (typeof header === 'string' && header.length <= 128) return header;
+    return randomUUID();
+  }
+
+  private shouldLog(exception: unknown, statusCode: number): boolean {
+    if (statusCode < 500) {
+      return false;
+    }
+    if (exception instanceof ThrottlerException || exception instanceof MulterError) {
+      return false;
+    }
+    if (
+      exception instanceof Prisma.PrismaClientKnownRequestError &&
+      exception.code === 'P2002'
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  private logUnexpectedError(
+    exception: unknown,
+    request: AuthenticatedRequest,
+    statusCode: number,
+    correlationId: string,
+  ): void {
+    const error = exception instanceof Error ? exception : new Error(String(exception));
+    const method = request.method ?? 'UNKNOWN';
+    const route = request.route?.path ?? request.path;
+    const userId = request.user?.sub ?? null;
+    const prismaCode =
+      exception instanceof Prisma.PrismaClientKnownRequestError
+        ? exception.code
+        : undefined;
+
+    this.logger.error(
+      JSON.stringify({
+        timestamp: new Date().toISOString(),
+        method,
+        path: request.path,
+        route,
+        statusCode,
+        operation: `${method} ${route}`,
+        correlationId,
+        userId,
+        errorName: error.name,
+        prismaCode,
+        message: this.redactLogValue(error.message),
+        stack: this.redactLogValue(error.stack ?? ''),
+      }),
+    );
+  }
+
+  private redactLogValue(value: string): string {
+    return value
+      .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+      .replace(/postgres(?:ql)?:\/\/\S+/gi, 'postgresql://[redacted]')
+      .replace(/redis(?:s)?:\/\/\S+/gi, 'redis://[redacted]')
+      .replace(
+        /\b(password|secret|authorization|token)\s*[:=]\s*\S+/gi,
+        '$1=[redacted]',
+      );
   }
 
   private getErrorInfo(exception: unknown): {

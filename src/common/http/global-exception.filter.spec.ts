@@ -99,4 +99,38 @@ describe('GlobalExceptionFilter (unit)', () => {
       }),
     );
   });
+
+  it('logs unexpected failures with a correlation ID without logging authorization headers', () => {
+    const errorMock = vi.spyOn((filter as any).logger, 'error');
+    const response = {
+      status: statusMock,
+      setHeader: vi.fn(),
+    };
+    host = {
+      switchToHttp: () => ({
+        getResponse: () => response,
+        getRequest: () => ({
+          method: 'POST',
+          path: '/api/cart/items',
+          route: { path: '/api/cart/items' },
+          headers: {
+            authorization: 'Bearer secret-access-token',
+            'x-request-id': 'test-correlation-id',
+          },
+          user: { sub: '00000000-0000-4000-8000-000000000001' },
+        }),
+      }),
+    } as unknown as ArgumentsHost;
+
+    filter.catch(new Error('database connection failed'), host);
+
+    expect(response.setHeader).toHaveBeenCalledWith(
+      'x-request-id',
+      'test-correlation-id',
+    );
+    expect(errorMock).toHaveBeenCalledWith(
+      expect.stringContaining('"correlationId":"test-correlation-id"'),
+    );
+    expect(errorMock.mock.calls[0]?.[0]).not.toContain('secret-access-token');
+  });
 });
