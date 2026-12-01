@@ -65,6 +65,69 @@ const orderDetailSelect = {
   },
 } satisfies Prisma.OrderSelect;
 
+const orderFullDetailSelect = {
+  id: true,
+  orderNumber: true,
+  userId: true,
+  totalAmount: true,
+  status: true,
+  paymentMethod: true,
+  paymentStatus: true,
+  shippingName: true,
+  shippingPhone: true,
+  shippingAddress: true,
+  note: true,
+  createdAt: true,
+  updatedAt: true,
+  user: {
+    select: { id: true, name: true, email: true, phone: true },
+  },
+  items: {
+    select: {
+      id: true,
+      productId: true,
+      productName: true,
+      unitPrice: true,
+      quantity: true,
+      subtotal: true,
+      product: { select: { sku: true, slug: true, imageUrl: true } },
+    },
+  },
+  paymentAttempts: {
+    orderBy: [{ createdAt: 'desc' as const }, { id: 'desc' as const }],
+    select: {
+      id: true,
+      method: true,
+      status: true,
+      amount: true,
+      currency: true,
+      transactionReference: true,
+      proofUrl: true,
+      submittedAt: true,
+      reviewedAt: true,
+      paidAt: true,
+      createdAt: true,
+      updatedAt: true,
+      events: {
+        orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }],
+        select: {
+          id: true,
+          eventType: true,
+          previousStatus: true,
+          newStatus: true,
+          reason: true,
+          createdAt: true,
+          actor: { select: { id: true, name: true } },
+        },
+      },
+    },
+  },
+} satisfies Prisma.OrderSelect;
+
+type FullOrderDetail = Prisma.OrderGetPayload<{
+  select: typeof orderFullDetailSelect;
+}>;
+
 const allowedTransitions: Record<OrderStatus, readonly OrderStatus[]> = {
   [OrderStatus.PENDING]: [OrderStatus.CONFIRMED, OrderStatus.CANCELLED],
   [OrderStatus.CONFIRMED]: [OrderStatus.PROCESSING, OrderStatus.CANCELLED],
@@ -283,10 +346,10 @@ export class OrdersService {
   async findMine(userId: string, orderId: string) {
     const order = await this.prisma.order.findFirst({
       where: { id: orderId, userId },
-      select: orderDetailSelect,
+      select: orderFullDetailSelect,
     });
     if (!order) throw new NotFoundException('Order not found.');
-    return order;
+    return this.toFullOrderDetail(order);
   }
 
   async listAll(query: QueryAdminOrdersDto) {
@@ -310,10 +373,74 @@ export class OrdersService {
   async findById(orderId: string) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
-      select: orderDetailSelect,
+      select: orderFullDetailSelect,
     });
     if (!order) throw new NotFoundException('Order not found.');
-    return order;
+    return this.toFullOrderDetail(order);
+  }
+
+  private toFullOrderDetail(order: FullOrderDetail) {
+    const subtotal = order.items.reduce(
+      (total, item) => total.plus(item.subtotal),
+      new Prisma.Decimal(0),
+    );
+    const attempts = order.paymentAttempts;
+    const latestAttempt = attempts[0];
+    const paymentAttempts = attempts.map(({ events: _events, ...attempt }) => attempt);
+
+    return {
+      id: order.id,
+      orderNumber: order.orderNumber,
+      userId: order.userId,
+      status: order.status,
+      paymentMethod: order.paymentMethod,
+      paymentStatus: order.paymentStatus,
+      customer: order.user,
+      shipping: {
+        name: order.shippingName,
+        phone: order.shippingPhone,
+        address: order.shippingAddress,
+      },
+      items: order.items.map((item) => ({
+        id: item.id,
+        productId: item.productId,
+        productName: item.productName,
+        sku: item.product?.sku ?? null,
+        slug: item.product?.slug ?? null,
+        imageUrl: item.product?.imageUrl ?? null,
+        unitPrice: item.unitPrice,
+        quantity: item.quantity,
+        subtotal: item.subtotal,
+      })),
+      payment: {
+        method: order.paymentMethod,
+        status: order.paymentStatus,
+        amount: latestAttempt?.amount ?? order.totalAmount,
+        transactionReference: latestAttempt?.transactionReference ?? null,
+        proofUrl: latestAttempt?.proofUrl ?? null,
+        paidAt: latestAttempt?.paidAt ?? null,
+        attempts: paymentAttempts,
+      },
+      summary: {
+        subtotal,
+        totalAmount: order.totalAmount,
+      },
+      history: attempts
+        .flatMap((attempt) => attempt.events)
+        .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime())
+        .map((event) => ({
+          id: event.id,
+          eventType: event.eventType,
+          status: event.newStatus,
+          previousStatus: event.previousStatus,
+          note: event.reason ?? null,
+          actor: event.actor,
+          createdAt: event.createdAt,
+        })),
+      note: order.note,
+      createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
+    };
   }
 
   async cancelMine(userId: string, orderId: string) {

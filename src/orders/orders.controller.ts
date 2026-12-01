@@ -17,6 +17,10 @@ import { CreateOrderDto } from './dto/create-order.dto.js';
 import { CheckoutOrderDto } from './dto/checkout-order.dto.js';
 import { QueryAdminOrdersDto, QueryOrdersDto } from './dto/query-orders.dto.js';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
+import {
+  ORDER_DETAIL_RESPONSE_MODELS,
+  OrderDetailResponseDto,
+} from './dto/order-detail-response.dto.js';
 import { OrdersService } from './orders.service.js';
 import { ApiBearerAuth, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -25,6 +29,53 @@ import {
   ApiDocumentEndpoint,
   DYNAMIC_RBAC_DESCRIPTION,
 } from '../common/swagger/swagger.decorators.js';
+
+const ORDER_DETAIL_SWAGGER_EXAMPLE = {
+  id: '550e8400-e29b-41d4-a716-446655440000',
+  orderNumber: 'ORD-20260101-A1B2C3',
+  userId: '660e8400-e29b-41d4-a716-446655440001',
+  status: 'PENDING',
+  paymentMethod: 'COD',
+  paymentStatus: 'PENDING',
+  customer: {
+    id: '660e8400-e29b-41d4-a716-446655440001',
+    name: 'Jane Doe',
+    email: 'jane@example.com',
+    phone: '+959123456789',
+  },
+  shipping: {
+    name: 'Jane Doe',
+    phone: '+959123456789',
+    address: 'No. 12, Pyay Road, Yangon',
+  },
+  items: [
+    {
+      id: '770e8400-e29b-41d4-a716-446655440002',
+      productId: '880e8400-e29b-41d4-a716-446655440003',
+      productName: 'Mechanical Keyboard',
+      sku: 'KB-MECH-001',
+      slug: 'mechanical-keyboard',
+      imageUrl: 'https://example.com/products/keyboard.jpg',
+      unitPrice: '129.99',
+      quantity: 2,
+      subtotal: '259.98',
+    },
+  ],
+  payment: {
+    method: 'COD',
+    status: 'PENDING',
+    amount: '259.98',
+    transactionReference: null,
+    proofUrl: null,
+    paidAt: null,
+    attempts: [],
+  },
+  summary: { subtotal: '259.98', totalAmount: '259.98' },
+  history: [],
+  note: null,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+};
 
 @Controller('orders')
 @ApiTags('Customer Orders')
@@ -158,28 +209,9 @@ export class OrdersController {
     description:
       'Returns an order only when it belongs to the authenticated customer.',
     errors: [400, 401, 404, 500],
-    successExample: {
-      id: '550e8400-e29b-41d4-a716-446655440000',
-      orderNumber: 'ORD-20260101-A1B2C3',
-      userId: '660e8400-e29b-41d4-a716-446655440001',
-      status: 'PENDING',
-      paymentMethod: 'COD',
-      paymentStatus: 'PENDING',
-      subtotal: '259.98',
-      total: '259.98',
-      currency: 'USD',
-      items: [
-        {
-          id: '770e8400-e29b-41d4-a716-446655440002',
-          orderId: '550e8400-e29b-41d4-a716-446655440000',
-          productId: '880e8400-e29b-41d4-a716-446655440003',
-          productNameSnapshot: 'Mechanical Keyboard',
-          unitPriceSnapshot: '129.99',
-          quantity: 2,
-          lineTotal: '259.98',
-        },
-      ],
-    },
+    successType: OrderDetailResponseDto,
+    successModels: ORDER_DETAIL_RESPONSE_MODELS,
+    successExample: ORDER_DETAIL_SWAGGER_EXAMPLE,
   })
   findMine(
     @CurrentUser('sub') userId: string,
@@ -267,28 +299,9 @@ export class AdminOrdersController {
     summary: 'Get order details',
     description: `Returns an order by ID. ${DYNAMIC_RBAC_DESCRIPTION}`,
     errors: [400, 401, 403, 404, 500],
-    successExample: {
-      id: '550e8400-e29b-41d4-a716-446655440000',
-      orderNumber: 'ORD-20260101-A1B2C3',
-      userId: '660e8400-e29b-41d4-a716-446655440001',
-      status: 'PENDING',
-      paymentMethod: 'COD',
-      paymentStatus: 'PENDING',
-      subtotal: '259.98',
-      total: '259.98',
-      currency: 'USD',
-      items: [
-        {
-          id: '770e8400-e29b-41d4-a716-446655440002',
-          orderId: '550e8400-e29b-41d4-a716-446655440000',
-          productId: '880e8400-e29b-41d4-a716-446655440003',
-          productNameSnapshot: 'Mechanical Keyboard',
-          unitPriceSnapshot: '129.99',
-          quantity: 2,
-          lineTotal: '259.98',
-        },
-      ],
-    },
+    successType: OrderDetailResponseDto,
+    successModels: ORDER_DETAIL_RESPONSE_MODELS,
+    successExample: ORDER_DETAIL_SWAGGER_EXAMPLE,
   })
   findById(@Param('id', ParseUUIDPipe) id: string) {
     return this.orders.findById(id);

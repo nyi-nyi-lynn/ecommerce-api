@@ -1,7 +1,9 @@
 import { applyDecorators } from '@nestjs/common';
 import {
+  ApiExtraModels,
   ApiOperation,
   ApiResponse,
+  getSchemaPath,
   type ApiResponseOptions,
 } from '@nestjs/swagger';
 
@@ -12,6 +14,8 @@ type DocumentEndpointOptions = {
   successStatus?: 200 | 201 | 204;
   errors?: number[];
   successExample?: unknown;
+  successType?: Function;
+  successModels?: Function[];
   errorExamples?: Record<
     number,
     { message: string | string[]; error?: string }
@@ -76,7 +80,15 @@ export function ApiDocumentEndpoint(options: DocumentEndpointOptions) {
           ? 'Operation completed without a response body.'
           : 'Successful response using the global API envelope.',
       ...(successStatus !== 204 && {
-        schema: successSchema,
+        schema: {
+          ...successSchema,
+          properties: {
+            ...successSchema.properties,
+            ...(options.successType && {
+              data: { $ref: getSchemaPath(options.successType) },
+            }),
+          },
+        },
         example: {
           success: true,
           data: options.successExample ?? {},
@@ -120,6 +132,9 @@ export function ApiDocumentEndpoint(options: DocumentEndpointOptions) {
   ];
 
   return applyDecorators(
+    ...(options.successModels?.length
+      ? [ApiExtraModels(...options.successModels)]
+      : []),
     ApiOperation({
       summary: options.summary,
       description: options.description,

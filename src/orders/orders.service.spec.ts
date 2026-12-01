@@ -145,14 +145,33 @@ describe('OrdersService', () => {
         findUnique: vi.fn(
           async ({ where }) => orders.find((o) => o.id === where.id) ?? null,
         ),
-        findFirst: vi.fn(
-          async ({ where }) =>
+        findFirst: vi.fn(async ({ where, select }) => {
+          const order =
             orders.find(
               (o) =>
                 o.id === where.id &&
                 (where.userId === undefined || o.userId === where.userId),
-            ) ?? null,
-        ),
+            ) ?? null;
+          if (!order || !select?.user) return order;
+          return {
+            ...order,
+            user: {
+              id: order.userId,
+              name: 'Ada Lovelace',
+              email: 'ada@example.com',
+              phone: null,
+            },
+            items: order.items.map((item: any) => ({
+              ...item,
+              product: {
+                sku: `SKU-${item.productId}`,
+                slug: `product-${item.productId}`,
+                imageUrl: 'https://example.com/product.jpg',
+              },
+            })),
+            paymentAttempts: [],
+          };
+        }),
         updateMany: vi.fn(async ({ where, data }) => {
           const order = orders.find(
             (o) =>
@@ -236,15 +255,53 @@ describe('OrdersService', () => {
               (o) => where.userId === undefined || o.userId === where.userId,
             ).length,
         ),
-        findFirst: vi.fn(
-          async ({ where }) =>
+        findFirst: vi.fn(async ({ where, select }) => {
+          const order =
             orders.find(
               (o) => o.id === where.id && o.userId === where.userId,
-            ) ?? null,
-        ),
-        findUnique: vi.fn(
-          async ({ where }) => orders.find((o) => o.id === where.id) ?? null,
-        ),
+            ) ?? null;
+          if (!order || !select?.user) return order;
+          return {
+            ...order,
+            user: {
+              id: order.userId,
+              name: 'Ada Lovelace',
+              email: 'ada@example.com',
+              phone: null,
+            },
+            items: order.items.map((item: any) => ({
+              ...item,
+              product: {
+                sku: `SKU-${item.productId}`,
+                slug: `product-${item.productId}`,
+                imageUrl: 'https://example.com/product.jpg',
+              },
+            })),
+            paymentAttempts: [],
+          };
+        }),
+        findUnique: vi.fn(async ({ where, select }) => {
+          const order = orders.find((o) => o.id === where.id) ?? null;
+          if (!order || !select?.user) return order;
+          return {
+            ...order,
+            user: {
+              id: order.userId,
+              name: 'Ada Lovelace',
+              email: 'ada@example.com',
+              phone: null,
+            },
+            items: order.items.map((item: any) => ({
+              ...item,
+              product: {
+                sku: `SKU-${item.productId}`,
+                slug: `product-${item.productId}`,
+                imageUrl: 'https://example.com/product.jpg',
+              },
+            })),
+            paymentAttempts: [],
+          };
+        }),
       },
     };
     stock = {
@@ -585,7 +642,27 @@ describe('OrdersService', () => {
     await expect(service.findMine(U8, ORDER_1)).rejects.toBeInstanceOf(
       NotFoundException,
     );
-    expect(await service.findMine(U7, ORDER_1)).toMatchObject({ userId: U7 });
+    const detail = await service.findMine(U7, ORDER_1);
+    expect(detail).toMatchObject({
+      userId: U7,
+      customer: {
+        id: U7,
+        email: 'ada@example.com',
+      },
+      summary: { subtotal: new Prisma.Decimal('2.50') },
+      payment: {
+        method: PaymentMethod.COD,
+        status: OrderPaymentStatus.PENDING,
+        attempts: [],
+      },
+      history: [],
+    });
+    expect(detail.items[0]).toMatchObject({
+      productName: 'Tea',
+      sku: `SKU-${P1}`,
+      slug: `product-${P1}`,
+      imageUrl: 'https://example.com/product.jpg',
+    });
   });
 
   it('1 & 7. cancels an order with no payment attempt, locks the Order row, and restores stock once', async () => {
