@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "outDir": "../dist-cms-seed",
+    "declaration": false,
+    "sourceMap": false,
+    "incremental": false,
+    "types": ["node"]
+  },
+  "include": [
+    "cmsseed.ts",
+    "../src/generated/prisma/**/*.ts"
+  ],
+  "exclude": ["../node_modules", "../dist", "../dist-cms-seed"]
+}
