@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/lib/cart-store";
-import { formatPrice, products } from "@/lib/catalog-data";
+import { formatPrice, useCatalog } from "@/lib/catalog-data";
 import { api } from "@/lib/api-client";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 type PaymentMethod = "COD" | "MANUAL";
 export function CheckoutForm() {
   const { lines, subtotal, hydrated, clearCart } = useCart();
+  const { products } = useCatalog();
   const { user } = useAuth();
   const router = useRouter();
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");

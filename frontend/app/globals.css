@@ -577,3 +577,22 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
   .admin-cms-card { grid-template-columns:34px minmax(0,1fr) auto; gap:9px; }
   .admin-cms-action { grid-column:2 / -1; }
 }
+
+/* Phase 8 API integration */
+.product-visual img,.product-detail-visual img,.cart-line-visual img{width:100%;height:100%;object-fit:cover;display:block}
+.auth-guard-state{display:grid;min-height:45vh;place-content:center;justify-items:center;gap:12px;padding:30px;text-align:center;color:#697263;font-size:12px}
+.auth-guard-state h1{margin:0;color:#3e4639;font-family:"Playfair Display",Georgia,serif;font-size:30px;font-weight:500}
+.auth-guard-state p{max-width:440px;line-height:1.7}
+.auth-guard-state a{color:#61763c;font-weight:600}
+.admin-panel-form{margin:22px 0;padding:18px;border:1px solid var(--line);border-radius:4px;background:#fff}
+.admin-panel-form h2{margin:0 0 13px;font-family:"Playfair Display",Georgia,serif;font-size:19px;font-weight:500;color:#41483d}
+.admin-panel-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.admin-panel-fields input,.admin-panel-fields select{min-width:0;height:36px;padding:0 10px;border:1px solid var(--line);border-radius:3px;background:#fff;color:#41483d;font:inherit;font-size:10px}
+.admin-panel-fields input[type=file]{padding:8px}
+.admin-panel-fields button{justify-self:start}
+.admin-stock-adjust{display:flex;align-items:center;gap:5px}
+.admin-stock-adjust input{width:70px;height:29px;padding:0 6px;border:1px solid var(--line);border-radius:3px;font:inherit;font-size:9px}
+.admin-stock-adjust select{max-width:105px;height:29px;padding:0 5px;border:1px solid var(--line);border-radius:3px;background:#fff;font:inherit;font-size:8px}
+.admin-stock-adjust button{padding:7px 9px}
+.header-actions .header-action{border:0;background:transparent;cursor:pointer;font:inherit}
+@media(max-width:650px){.admin-panel-fields{grid-template-columns:1fr}.admin-stock-adjust{flex-wrap:wrap;min-width:190px}}
