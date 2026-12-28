@@ -21,6 +21,21 @@ Open [http://localhost:3000](http://localhost:3000).
 - `/` — public customer storefront foundation
 - `/admin` — admin workspace foundation
 
+## UI foundation
+
+Reusable components live in `components/ui`:
+
+- `Button` — primary, secondary and ghost variants
+- `Card` — shared surface container
+- `Input` — accessible labeled text input
+
+Shared navigation components:
+
+- `StorefrontHeader` — responsive customer navigation
+- `AdminSidebar` — desktop sidebar and mobile drawer
+
+Design tokens and responsive styles are maintained in `app/globals.css`.
+
 ## Scripts
 
 - `npm run dev` — start the development server

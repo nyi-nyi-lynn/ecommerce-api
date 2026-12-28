@@ -1,26 +1,18 @@
 import Link from "next/link";
+import { AdminSidebar } from "@/components/admin-sidebar";
+import { Card } from "@/components/ui/card";
 
 const modules = [
-  { name: "Products", description: "Catalog, pricing and product visibility", icon: "P" },
-  { name: "Orders", description: "Order review and fulfillment", icon: "O" },
-  { name: "Inventory", description: "Stock levels and movements", icon: "I" },
-  { name: "Content", description: "Storefront pages and site content", icon: "C" },
+  { name: "Products", description: "Catalog, pricing and product visibility", icon: "P", href: "/admin/products" },
+  { name: "Orders", description: "Order review and fulfillment", icon: "O", href: "/admin/orders" },
+  { name: "Inventory", description: "Stock levels and movements", icon: "I", href: "/admin/inventory" },
+  { name: "Content", description: "Storefront pages and site content", icon: "C", href: "/admin/content" },
 ];
 
 export default function AdminHomePage() {
   return (
     <main className="admin-shell">
-      <aside className="admin-sidebar">
-        <Link className="admin-brand" href="/">northstar<span>.</span></Link>
-        <p className="sidebar-label">WORKSPACE</p>
-        <span className="sidebar-link sidebar-link-active"><span>▦</span> Overview</span>
-        <p className="sidebar-label sidebar-label-spaced">MANAGEMENT</p>
-        {modules.map((module) => (
-          <span className="sidebar-link" key={module.name}><span>{module.icon}</span>{module.name}</span>
-        ))}
-        <div className="sidebar-bottom"><span className="avatar">A</span><span><strong>Admin workspace</strong><small>Store management</small></span></div>
-      </aside>
-
+      <AdminSidebar />
       <section className="admin-content">
         <header className="admin-topbar"><span>Workspace / Overview</span><Link href="/">View storefront ↗</Link></header>
         <div className="admin-heading">
@@ -30,12 +22,12 @@ export default function AdminHomePage() {
         </div>
         <div className="admin-grid">
           {modules.map((module) => (
-            <article className="admin-module" key={module.name}>
+            <Card className="admin-module" key={module.name}>
               <span className="module-icon">{module.icon}</span>
               <h2>{module.name}</h2>
               <p>{module.description}</p>
-              <span className="module-arrow" aria-hidden="true">↗</span>
-            </article>
+              <Link aria-label={`Open ${module.name}`} className="module-arrow" href={module.href}>↗</Link>
+            </Card>
           ))}
         </div>
         <p className="admin-footnote">UI FOUNDATION · API CONNECTIONS WILL BE ADDED IN A LATER PHASE</p>

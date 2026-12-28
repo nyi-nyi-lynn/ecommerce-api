@@ -1,0 +1,37 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+
+const links = [
+  { href: "/#discover", label: "Discover" },
+  { href: "/#about", label: "Our approach" },
+];
+
+export function StorefrontHeader() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  return (
+    <header className="site-header">
+      <Link aria-label="Northstar Store home" className="wordmark" href="/">northstar<span>.</span></Link>
+      <nav aria-label="Main navigation" className={`main-nav ${menuOpen ? "main-nav--open" : ""}`} id="storefront-navigation">
+        {links.map((link) => (
+          <Link href={link.href} key={link.href} onClick={() => setMenuOpen(false)}>{link.label}</Link>
+        ))}
+      </nav>
+      <div className="header-actions">
+        <Link className="header-action" href="/admin">Admin portal <span aria-hidden="true">↗</span></Link>
+        <button
+          aria-controls="storefront-navigation"
+          aria-expanded={menuOpen}
+          aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+          className="menu-toggle"
+          onClick={() => setMenuOpen((open) => !open)}
+          type="button"
+        >
+          <span /><span />
+        </button>
+      </div>
+    </header>
+  );
+}
