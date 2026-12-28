@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsIn,
@@ -45,7 +45,7 @@ export class QueryProductsDto extends PaginationQueryDto {
   @IsIn(['asc', 'desc'])
   sortOrder?: 'asc' | 'desc' = 'desc';
   @ApiPropertyOptional({
-    description: 'Filter by category UUID.',
+    description: 'Filter by category UUID (combined with all other filters).',
     type: String,
     format: 'uuid',
   })
@@ -53,7 +53,7 @@ export class QueryProductsDto extends PaginationQueryDto {
   @IsUUID()
   categoryId?: string;
   @ApiPropertyOptional({
-    description: 'Filter by brand UUID.',
+    description: 'Filter by brand UUID (combined with all other filters).',
     type: String,
     format: 'uuid',
   })
@@ -79,40 +79,47 @@ export class QueryProductsDto extends PaginationQueryDto {
   @IsBoolean()
   hasDiscount?: boolean;
   @ApiPropertyOptional({
-    description: 'Inclusive minimum price.',
+    description: 'Inclusive minimum price; may be used independently or with maxPrice.',
     type: Number,
     minimum: 0,
   })
   @IsOptional()
-  @Type(() => Number)
+  @Transform(({ value }) =>
+    value === undefined || (typeof value === 'string' && value.trim() === '')
+      ? undefined
+      : Number(value),
+  )
   @IsNumber()
   @Min(0)
   minPrice?: number;
   @ApiPropertyOptional({
-    description: 'Inclusive maximum price.',
+    description: 'Inclusive maximum price; may be used independently or with minPrice.',
     type: Number,
     minimum: 0,
   })
   @IsOptional()
-  @Type(() => Number)
+  @Transform(({ value }) =>
+    value === undefined || (typeof value === 'string' && value.trim() === '')
+      ? undefined
+      : Number(value),
+  )
   @IsNumber()
   @Min(0)
   maxPrice?: number;
   @ApiPropertyOptional({
-    description: 'Search product names; maximum 100 characters.',
+    description: 'Case-insensitive product-name substring; ANDed with other filters (max 100 characters).',
     maxLength: 100,
   })
   @IsOptional()
   @IsString()
   @MaxLength(100)
   search?: string;
-  // Public listing remains forced to active products; false cannot reveal inactive rows.
   @IsOptional()
   @TransformBoolean()
   @IsBoolean()
   @ApiPropertyOptional({
     description:
-      'Accepted for compatibility; public listing always forces active products.',
+      'Filter active status. Public GET /products always forces true; authenticated GET /products/admin applies this filter and includes all statuses when omitted.',
     type: Boolean,
   })
   isActive?: boolean;

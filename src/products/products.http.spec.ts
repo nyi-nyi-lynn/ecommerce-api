@@ -26,6 +26,20 @@ describe('Products HTTP', () => {
   let prisma: any;
   let jwt: JwtService;
   let rows: any[];
+  const matchesProductQuery = (row: any, where: any) =>
+    (where.isActive === undefined || row.isActive === where.isActive) &&
+    (where.categoryId === undefined || row.categoryId === where.categoryId) &&
+    (where.brandId === undefined || row.brandId === where.brandId) &&
+    (where.brand?.slug === undefined || row.brand?.slug === where.brand.slug) &&
+    (where.brand?.isActive === undefined || row.brand?.isActive === where.brand.isActive) &&
+    (where.originalPrice === undefined ||
+      (where.originalPrice === null
+        ? row.originalPrice === null
+        : row.originalPrice !== null)) &&
+    (where.name?.contains === undefined ||
+      row.name.toLowerCase().includes(where.name.contains.toLowerCase())) &&
+    (where.price?.gte === undefined || Number(row.price) >= Number(where.price.gte)) &&
+    (where.price?.lte === undefined || Number(row.price) <= Number(where.price.lte));
   const product = {
     id: PRODUCT_1,
     categoryId: CATEGORY_1,
@@ -132,6 +146,7 @@ describe('Products HTTP', () => {
                 name: 'Samsung',
                 slug: 'samsung',
                 imageUrl: null,
+                isActive: true,
               }
             : null;
           const row = {
@@ -162,6 +177,7 @@ describe('Products HTTP', () => {
                 name: 'Samsung',
                 slug: 'samsung',
                 imageUrl: null,
+                  isActive: true,
               }
             : null;
           const categoryId =
@@ -190,34 +206,28 @@ describe('Products HTTP', () => {
           rows = rows.map((item) => (item.id === where.id ? row : item));
           return row;
         }),
-        findMany: vi.fn(async ({ where, skip, take }) =>
-          rows
-            .filter(
-              (row) =>
-                row.isActive &&
-                (!where.categoryId || row.categoryId === where.categoryId) &&
-                (!where.brandId || row.brandId === where.brandId) &&
-                (!where.brand?.slug || row.brand?.slug === where.brand.slug) &&
-                (where.originalPrice === undefined ||
-                  (where.originalPrice === null
-                    ? row.originalPrice === null
-                    : row.originalPrice !== null)),
-            )
-            .slice(skip, skip + take),
-        ),
-        count: vi.fn(
-          async ({ where }) =>
-            rows.filter(
-              (row) =>
-                row.isActive &&
-                (!where.categoryId || row.categoryId === where.categoryId) &&
-                (!where.brandId || row.brandId === where.brandId) &&
-                (!where.brand?.slug || row.brand?.slug === where.brand.slug) &&
-                (where.originalPrice === undefined ||
-                  (where.originalPrice === null
-                    ? row.originalPrice === null
-                    : row.originalPrice !== null)),
-            ).length,
+        findMany: vi.fn(async ({ where, skip, take, orderBy }) => {
+          const [sort] = orderBy;
+          const [field, direction] = Object.entries(sort)[0] as [string, string];
+          return rows
+            .filter((row) => matchesProductQuery(row, where))
+            .sort((left, right) => {
+              const a = left[field];
+              const b = right[field];
+              const compared =
+                field !== 'price' &&
+                field !== 'originalPrice' &&
+                typeof a === 'string' &&
+                typeof b === 'string'
+                  ? a.localeCompare(b)
+                  : Number(a) - Number(b);
+              return (direction === 'desc' ? -compared : compared) ||
+                left.id.localeCompare(right.id);
+            })
+            .slice(skip, skip + take);
+        }),
+        count: vi.fn(async ({ where }) =>
+          rows.filter((row) => matchesProductQuery(row, where)).length,
         ),
       },
     };
@@ -287,6 +297,67 @@ describe('Products HTTP', () => {
       .expect(200);
   });
 
+  it('allows product:update users to deactivate an existing product idempotently and rejects unauthorized or missing IDs', async () => {
+    const path = `/api/products/${PRODUCT_1}/deactivate`;
+
+    await request(app.getHttpServer()).patch(path).expect(401);
+    await request(app.getHttpServer())
+      .patch(path)
+      .set('Authorization', `Bearer ${token(USER_CUSTOMER)}`)
+      .expect(403);
+
+    const first = await request(app.getHttpServer())
+      .patch(path)
+      .set('Authorization', `Bearer ${token(USER_ADMIN)}`)
+      .expect(200);
+    expect(first.body.data).toMatchObject({ id: PRODUCT_1, isActive: false });
+    expect(rows.find((row) => row.id === PRODUCT_1)?.isActive).toBe(false);
+
+    const second = await request(app.getHttpServer())
+      .patch(path)
+      .set('Authorization', `Bearer ${token(USER_ADMIN)}`)
+      .expect(200);
+    expect(second.body.data).toMatchObject({ id: PRODUCT_1, isActive: false });
+    expect(rows).toHaveLength(1);
+
+    await request(app.getHttpServer())
+      .patch(`/api/products/${PRODUCT_9}/deactivate`)
+      .set('Authorization', `Bearer ${token(USER_ADMIN)}`)
+      .expect(404);
+  });
+
+  it('allows product:update users to reactivate existing products without changing related records', async () => {
+    rows = [{ ...product, isActive: false }];
+    const stockBefore = rows[0].stock;
+    const path = `/api/products/${PRODUCT_1}/activate`;
+
+    await request(app.getHttpServer()).patch(path).expect(401);
+    await request(app.getHttpServer())
+      .patch(path)
+      .set('Authorization', `Bearer ${token(USER_CUSTOMER)}`)
+      .expect(403);
+
+    const first = await request(app.getHttpServer())
+      .patch(path)
+      .set('Authorization', `Bearer ${token(USER_ADMIN)}`)
+      .expect(200);
+    expect(first.body.data).toMatchObject({ id: PRODUCT_1, isActive: true });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].stock).toBe(stockBefore);
+
+    const second = await request(app.getHttpServer())
+      .patch(path)
+      .set('Authorization', `Bearer ${token(USER_ADMIN)}`)
+      .expect(200);
+    expect(second.body.data).toMatchObject({ id: PRODUCT_1, isActive: true });
+    expect(rows).toHaveLength(1);
+
+    await request(app.getHttpServer())
+      .patch(`/api/products/${PRODUCT_9}/activate`)
+      .set('Authorization', `Bearer ${token(USER_ADMIN)}`)
+      .expect(404);
+  });
+
   it('keeps inactive products private, even when public query asks for isActive=false', async () => {
     rows = [
       product,
@@ -309,6 +380,153 @@ describe('Products HTTP', () => {
     await request(app.getHttpServer())
       .get('/api/products/slug/inactive')
       .expect(404);
+  });
+
+  it('combines product filters, parses booleans, and applies sorting and pagination consistently', async () => {
+    const CATEGORY_2 = '00000000-0000-4000-8000-000000000022';
+    rows = [
+      { ...product, id: PRODUCT_1, name: 'Tea', price: '5.25' },
+      {
+        ...product,
+        id: PRODUCT_2,
+        categoryId: CATEGORY_2,
+        name: 'Headphones Pro',
+        slug: 'headphones-pro',
+        brandId: BRAND_1,
+        brand: { id: BRAND_1, name: 'Samsung', slug: 'samsung', imageUrl: null, isActive: true },
+        price: '100.00',
+        originalPrice: '150.00',
+      },
+      {
+        ...product,
+        id: PRODUCT_3,
+        name: 'Headphones Mini',
+        slug: 'headphones-mini',
+        brandId: BRAND_1,
+        brand: { id: BRAND_1, name: 'Samsung', slug: 'samsung', imageUrl: null, isActive: true },
+        price: '50.00',
+        originalPrice: '75.00',
+        isActive: false,
+      },
+      {
+        ...product,
+        id: PRODUCT_9,
+        name: 'Keyboard',
+        slug: 'keyboard',
+        price: '75.00',
+      },
+    ];
+
+    const search = await request(app.getHttpServer())
+      .get('/api/products?search=headphones')
+      .expect(200);
+    expect(search.body.data.items.map((item: any) => item.id)).toEqual([PRODUCT_2]);
+
+    const category = await request(app.getHttpServer())
+      .get(`/api/products?categoryId=${CATEGORY_2}`)
+      .expect(200);
+    expect(category.body.data.items.map((item: any) => item.id)).toEqual([PRODUCT_2]);
+
+    const searchAndCategory = await request(app.getHttpServer())
+      .get(`/api/products?search=headphones&categoryId=${CATEGORY_2}`)
+      .expect(200);
+    expect(searchAndCategory.body.data.items.map((item: any) => item.id)).toEqual([PRODUCT_2]);
+
+    const minOnly = await request(app.getHttpServer())
+      .get('/api/products?minPrice=75')
+      .expect(200);
+    expect(minOnly.body.data.items.map((item: any) => item.id)).toEqual([PRODUCT_2, PRODUCT_9]);
+
+    const maxOnly = await request(app.getHttpServer())
+      .get('/api/products?maxPrice=75')
+      .expect(200);
+    expect(maxOnly.body.data.items.map((item: any) => item.id)).toEqual([PRODUCT_1, PRODUCT_9]);
+
+    const priceRange = await request(app.getHttpServer())
+      .get('/api/products?minPrice=50&maxPrice=75')
+      .expect(200);
+    expect(priceRange.body.data.items.map((item: any) => item.id)).toEqual([PRODUCT_9]);
+
+    const discountFalse = await request(app.getHttpServer())
+      .get('/api/products?hasDiscount=false')
+      .expect(200);
+    expect(discountFalse.body.data.items.map((item: any) => item.id)).toEqual([PRODUCT_1, PRODUCT_9]);
+
+    const sortedPage = await request(app.getHttpServer())
+      .get('/api/products?sortBy=price&sortOrder=asc&page=2&limit=1')
+      .expect(200);
+    expect(sortedPage.body.data.items.map((item: any) => item.id)).toEqual([PRODUCT_9]);
+    expect(sortedPage.body.data.pagination).toEqual({
+      page: 2,
+      limit: 1,
+      total: 3,
+      totalPages: 3,
+    });
+
+    const emptyNumbers = await request(app.getHttpServer())
+      .get('/api/products?minPrice=&maxPrice=&page=&limit=')
+      .expect(200);
+    expect(emptyNumbers.body.data.pagination).toMatchObject({ page: 1, limit: 20, total: 3 });
+  });
+
+  it('restricts inactive product filtering to the authenticated admin listing', async () => {
+    rows = [
+      { ...product, isActive: true },
+      { ...product, id: PRODUCT_9, name: 'Inactive tea', slug: 'inactive-tea', isActive: false },
+    ];
+
+    const publicAll = await request(app.getHttpServer())
+      .get('/api/products')
+      .expect(200);
+    expect(publicAll.body.data.items.map((item: any) => item.id)).toEqual([PRODUCT_1]);
+
+    const publicInactive = await request(app.getHttpServer())
+      .get('/api/products?isActive=false')
+      .expect(200);
+    expect(publicInactive.body.data.items.map((item: any) => item.id)).toEqual([PRODUCT_1]);
+
+    await request(app.getHttpServer())
+      .get('/api/products/admin')
+      .expect(401);
+    await request(app.getHttpServer())
+      .get('/api/products/admin')
+      .set('Authorization', `Bearer ${token(USER_CUSTOMER)}`)
+      .expect(403);
+
+    const adminAll = await request(app.getHttpServer())
+      .get('/api/products/admin')
+      .set('Authorization', `Bearer ${token(USER_ADMIN)}`)
+      .expect(200);
+    expect(adminAll.body.data.items.map((item: any) => item.id)).toEqual([PRODUCT_1, PRODUCT_9]);
+
+    const adminInactive = await request(app.getHttpServer())
+      .get('/api/products/admin?isActive=false')
+      .set('Authorization', `Bearer ${token(USER_ADMIN)}`)
+      .expect(200);
+    expect(adminInactive.body.data.items.map((item: any) => item.id)).toEqual([PRODUCT_9]);
+
+    const adminActive = await request(app.getHttpServer())
+      .get('/api/products/admin?isActive=true')
+      .set('Authorization', `Bearer ${token(USER_ADMIN)}`)
+      .expect(200);
+    expect(adminActive.body.data.items.map((item: any) => item.id)).toEqual([PRODUCT_1]);
+  });
+
+  it('rejects invalid listing filter values', async () => {
+    for (const query of [
+      'minPrice=not-a-number',
+      'maxPrice=-1',
+      'minPrice=20&maxPrice=10',
+      'isActive=not-a-boolean',
+      'hasDiscount=not-a-boolean',
+      'sortBy=unknown',
+      'sortOrder=sideways',
+      'categoryId=not-a-uuid',
+    ]) {
+      await request(app.getHttpServer())
+        .get(`/api/products?${query}`)
+        .expect(query === 'minPrice=20&maxPrice=10' ? 422 : 400);
+    }
   });
 
   it('supports product lookup by slug without route collision', async () => {

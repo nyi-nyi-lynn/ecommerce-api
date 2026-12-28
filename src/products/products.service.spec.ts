@@ -271,6 +271,80 @@ describe('ProductsService', () => {
     );
   });
 
+  it('deactivates a product without deleting it and treats repeated requests as a no-op', async () => {
+    const row = {
+      id: PRODUCT_ID,
+      name: 'Product',
+      slug: 'product',
+      sku: 'SKU-1',
+      price: new Prisma.Decimal('10.00'),
+      isActive: true,
+      category: null,
+      brand: null,
+    };
+    prisma.product.findUnique.mockResolvedValue(row);
+    prisma.product.update.mockResolvedValue({ ...row, isActive: false });
+
+    const deactivated = await service.deactivate(PRODUCT_ID);
+    expect(deactivated.isActive).toBe(false);
+    expect(prisma.product.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: PRODUCT_ID },
+        data: { isActive: false },
+      }),
+    );
+    expect(prisma.product.delete).toBeUndefined();
+
+    prisma.product.findUnique.mockResolvedValue({ ...row, isActive: false });
+    const repeated = await service.deactivate(PRODUCT_ID);
+    expect(repeated.isActive).toBe(false);
+    expect(prisma.product.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns not found when deactivating a missing product', async () => {
+    prisma.product.findUnique.mockResolvedValue(null);
+    await expect(service.deactivate(MISSING_PRODUCT_ID)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(prisma.product.update).not.toHaveBeenCalled();
+  });
+
+  it('activates an inactive product without touching related records and handles repeats', async () => {
+    const row = {
+      id: PRODUCT_ID,
+      name: 'Product',
+      slug: 'product',
+      sku: 'SKU-1',
+      price: new Prisma.Decimal('10.00'),
+      isActive: false,
+      category: null,
+      brand: null,
+    };
+    prisma.product.findUnique.mockResolvedValue(row);
+    prisma.product.update.mockResolvedValue({ ...row, isActive: true });
+
+    const activated = await service.activate(PRODUCT_ID);
+    expect(activated.isActive).toBe(true);
+    expect(prisma.product.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: PRODUCT_ID },
+        data: { isActive: true },
+      }),
+    );
+
+    prisma.product.findUnique.mockResolvedValue({ ...row, isActive: true });
+    expect((await service.activate(PRODUCT_ID)).isActive).toBe(true);
+    expect(prisma.product.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns not found when activating a missing product', async () => {
+    prisma.product.findUnique.mockResolvedValue(null);
+    await expect(service.activate(MISSING_PRODUCT_ID)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(prisma.product.update).not.toHaveBeenCalled();
+  });
+
   it('maps initialized stock, zero available stock, reserved stock, and uninitialized stock across findAll, findOne, and findBySlug without exposing reservedQuantity', async () => {
     const stockUpdatedAt = new Date('2026-10-30T08:00:00.000Z');
     const productInStock = {

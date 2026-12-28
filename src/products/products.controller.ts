@@ -212,12 +212,58 @@ export class ProductsController {
     return this.products.update(id, dto, image, userId);
   }
 
+  @Patch(':id/deactivate')
+  @Throttle(RATE_LIMIT_POLICIES.ADMIN_WRITE)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('product:update')
+  @ApiBearerAuth()
+  @ApiParam({
+    name: 'id',
+    description: 'Product UUID.',
+    type: String,
+    format: 'uuid',
+    example: PRODUCT_ID_EXAMPLE,
+  })
+  @ApiDocumentEndpoint({
+    summary: 'Deactivate product',
+    description:
+      `Marks a product inactive without deleting it or changing related records. Requires the product:update permission. ${DYNAMIC_RBAC_DESCRIPTION}`,
+    errors: [401, 403, 404, 500],
+    successExample: { ...PRODUCT_EXAMPLE, isActive: false },
+  })
+  deactivate(@Param('id', ParseUUIDPipe) id: string) {
+    return this.products.deactivate(id);
+  }
+
+  @Patch(':id/activate')
+  @Throttle(RATE_LIMIT_POLICIES.ADMIN_WRITE)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('product:update')
+  @ApiBearerAuth()
+  @ApiParam({
+    name: 'id',
+    description: 'Product UUID.',
+    type: String,
+    format: 'uuid',
+    example: PRODUCT_ID_EXAMPLE,
+  })
+  @ApiDocumentEndpoint({
+    summary: 'Activate product',
+    description:
+      `Marks a product active without creating a new product or changing related records. Requires the product:update permission. ${DYNAMIC_RBAC_DESCRIPTION}`,
+    errors: [401, 403, 404, 500],
+    successExample: PRODUCT_EXAMPLE,
+  })
+  activate(@Param('id', ParseUUIDPipe) id: string) {
+    return this.products.activate(id);
+  }
+
   @Get()
   @ApiDocumentEndpoint({
     summary: 'List products',
     description:
-      'Returns active products with database pagination, allowlisted sorting, category/brand/discount/price filters, name search, discount percentage, and customer-facing stock availability (`{ availableQuantity: 0, inStock: false }` when stock has not been initialized for the product).',
-    errors: [400, 500],
+      'Returns active products with AND-combined category, brand, discount, price, and name-search filters. Supports page (default 1), limit (default 20, max 100), sortBy (name, price, originalPrice, createdAt, updatedAt; default createdAt), and sortOrder (asc or desc; default desc). Public listing always returns active products, even when isActive=false is requested. Use the authenticated GET /api/products/admin endpoint to filter inactive products. Includes customer-facing stock availability.',
+    errors: [400, 422, 500],
     successExample: {
       items: [PUBLIC_PRODUCT_EXAMPLE],
       pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
@@ -225,6 +271,24 @@ export class ProductsController {
   })
   findAll(@Query() query: QueryProductsDto) {
     return this.products.findAll(query);
+  }
+
+  @Get('admin')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('product:update')
+  @ApiBearerAuth()
+  @ApiDocumentEndpoint({
+    summary: 'Admin product listing',
+    description:
+      `Lists products for administrative management. All existing product filters apply; omitting isActive includes both active and inactive products. Requires product:update. ${DYNAMIC_RBAC_DESCRIPTION}`,
+    errors: [400, 401, 403, 422, 500],
+    successExample: {
+      items: [PUBLIC_PRODUCT_EXAMPLE],
+      pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+    },
+  })
+  findAllAdmin(@Query() query: QueryProductsDto) {
+    return this.products.findAll(query, true);
   }
 
   @Get('slug/:slug')

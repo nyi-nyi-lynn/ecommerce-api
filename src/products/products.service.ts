@@ -217,7 +217,45 @@ export class ProductsService {
     return this.mapProductResponse(updated);
   }
 
-  async findAll(query: QueryProductsDto) {
+  async deactivate(id: string) {
+    const product = await this.prisma.product.findUnique({
+      where: { id },
+      include: productWriteInclude,
+    });
+    if (!product) throw new NotFoundException('Product not found.');
+
+    if (product.isActive) {
+      const updated = await this.prisma.product.update({
+        where: { id },
+        data: { isActive: false },
+        include: productWriteInclude,
+      });
+      return this.mapProductResponse(updated);
+    }
+
+    return this.mapProductResponse(product);
+  }
+
+  async activate(id: string) {
+    const product = await this.prisma.product.findUnique({
+      where: { id },
+      include: productWriteInclude,
+    });
+    if (!product) throw new NotFoundException('Product not found.');
+
+    if (!product.isActive) {
+      const updated = await this.prisma.product.update({
+        where: { id },
+        data: { isActive: true },
+        include: productWriteInclude,
+      });
+      return this.mapProductResponse(updated);
+    }
+
+    return this.mapProductResponse(product);
+  }
+
+  async findAll(query: QueryProductsDto, includeInactive = false) {
     if (
       query.minPrice !== undefined &&
       query.maxPrice !== undefined &&
@@ -228,7 +266,11 @@ export class ProductsService {
       );
     }
     const where: Prisma.ProductWhereInput = {
-      isActive: true,
+      ...(!includeInactive
+        ? { isActive: true }
+        : query.isActive !== undefined
+          ? { isActive: query.isActive }
+          : {}),
       ...(query.categoryId !== undefined && { categoryId: query.categoryId }),
       ...(query.brandId !== undefined && { brandId: query.brandId }),
       ...(query.brandSlug?.trim() && {
