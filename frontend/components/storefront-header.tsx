@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useCart } from "@/lib/cart-store";
 
 const links = [
   { href: "/products", label: "Shop all" },
@@ -11,6 +12,7 @@ const links = [
 
 export function StorefrontHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { itemCount, hydrated } = useCart();
 
   return (
     <header className="site-header">
@@ -21,18 +23,12 @@ export function StorefrontHeader() {
         ))}
       </nav>
       <div className="header-actions">
+        <Link aria-label={`Shopping bag, ${hydrated ? itemCount : 0} items`} className="header-action cart-header-link" href="/cart">
+          Bag <span aria-hidden="true">↗</span>{hydrated && itemCount > 0 && <span className="cart-count">{itemCount}</span>}
+        </Link>
         <Link className="header-action" href="/login">Sign in <span aria-hidden="true">↗</span></Link>
         <Link className="header-action header-admin-action" href="/admin">Admin <span aria-hidden="true">↗</span></Link>
-        <button
-          aria-controls="storefront-navigation"
-          aria-expanded={menuOpen}
-          aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-          className="menu-toggle"
-          onClick={() => setMenuOpen((open) => !open)}
-          type="button"
-        >
-          <span /><span />
-        </button>
+        <button aria-controls="storefront-navigation" aria-expanded={menuOpen} aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"} className="menu-toggle" onClick={() => setMenuOpen((open) => !open)} type="button"><span /><span /></button>
       </div>
     </header>
   );
