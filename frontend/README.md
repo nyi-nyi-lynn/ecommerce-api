@@ -32,7 +32,12 @@ Open [http://localhost:3000](http://localhost:3000).
 - `/resend-verification` — request a new verification email
 - `/forgot-password` — request a password reset
 - `/reset-password?token=...` — set a new password
-- `/admin` — admin workspace foundation
+- `/admin` — admin dashboard overview
+- `/admin/orders` — order review and status filtering
+- `/admin/products` — product catalogue management preview
+- `/admin/categories` — category management preview
+- `/admin/inventory` — stock health and threshold review
+- `/admin/content` — CMS document and publication overview
 - `/admin/login` — staff and administrator sign in
 
 ## UI foundation
@@ -71,3 +76,8 @@ Replace the sample data with API-backed data in the API integration phase. The d
 - `npm run build` — create a production build
 - `npm run lint` — run ESLint
 - `npm run typecheck` — run TypeScript checks
+
+
+## Admin workspace
+
+Phase 7 adds responsive dashboard and management UI routes for orders, products, categories, inventory and CMS content. These screens currently use local preview data; live metrics and mutations are intentionally deferred to API integration. Backend access is protected by the corresponding dynamic RBAC permissions (for example `order:read`, `order:update`, `product:update`, `category:update`, `stock:read`, `stock:update`, and `cms:read`). Public CMS pages remain readable without authentication through `/api/cms/pages`; admin CMS management remains protected.
