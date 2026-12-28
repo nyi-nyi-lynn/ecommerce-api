@@ -596,3 +596,18 @@ button, a, input { -webkit-tap-highlight-color: transparent; }
 .admin-stock-adjust button{padding:7px 9px}
 .header-actions .header-action{border:0;background:transparent;cursor:pointer;font:inherit}
 @media(max-width:650px){.admin-panel-fields{grid-template-columns:1fr}.admin-stock-adjust{flex-wrap:wrap;min-width:190px}}
+
+/* CMS and profile surfaces */
+.cms-public-page,.profile-page{max-width:900px;margin:42px auto 90px;padding:0 22px}
+.cms-public-page>h1,.profile-page>h1{margin:8px 0 35px;font-family:"Playfair Display",Georgia,serif;font-size:clamp(36px,5vw,54px);font-weight:500;color:#343b31}
+.cms-public-section{padding:25px 0;border-top:1px solid var(--line);color:#70776a;font-size:12px;line-height:1.8}
+.cms-public-section h2{font-family:"Playfair Display",Georgia,serif;font-size:23px;font-weight:500;text-transform:capitalize;color:#41483d}
+.cms-public-section img,.cms-public-item img{display:block;max-width:100%;max-height:480px;object-fit:cover;margin:15px 0;border-radius:4px}
+.cms-render-object{display:grid;gap:13px}
+.cms-render-object>div{display:grid;gap:5px}
+.cms-render-object strong{color:#4f5b43;font-size:11px}
+.cms-render-list{display:grid;gap:12px}
+.cms-public-item{padding:10px 0}
+.profile-page{max-width:600px}
+.profile-page .admin-panel-form{display:grid;gap:15px}
+.profile-page .admin-panel-form button{justify-self:start}
