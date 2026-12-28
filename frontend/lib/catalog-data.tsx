@@ -13,11 +13,41 @@ function toCategory(c:ApiCategory,index:number):Category{return {id:c.id,name:c.
 function toProduct(p:ApiProduct,index:number):Product{return {id:p.id,name:p.name,slug:p.slug,sku:p.sku,categorySlug:p.category?.slug??"",categoryName:p.category?.name??"Uncategorised",brand:p.brand?.name??"",description:p.description??"",price:Number(p.price),originalPrice:p.originalPrice==null?null:Number(p.originalPrice),symbol:symbols[index%symbols.length],tone:tones[index%tones.length],badge:p.originalPrice!=null?"SALE":undefined,stock:p.stock?.availableQuantity??0,imageUrl:p.imageUrl,isActive:p.isActive};}
 export function CatalogProvider({children}:{children:ReactNode}){
  const [categories,setCategories]=useState<Category[]>([]);const [products,setProducts]=useState<Product[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState("");
- async function refresh(){setLoading(true);setError("");try{const [categoryResponse,productResponse]=await Promise.all([api.get<unknown>("/categories"),api.get<unknown>("/products?page=1&limit=100")]);
- const categoryRows:ApiCategory[]=Array.isArray(categoryResponse)?categoryResponse:(categoryResponse&&typeof categoryResponse==="object"&&Array.isArray((categoryResponse as {items?:unknown}).items)?(categoryResponse as {items:ApiCategory[]}).items:[]);
- const productRows:ApiProduct[]=Array.isArray(productResponse)?productResponse:(productResponse&&typeof productResponse==="object"&&Array.isArray((productResponse as {items?:unknown}).items)?(productResponse as {items:ApiProduct[]}).items:[]);
- setCategories(categoryRows.map(toCategory));setProducts(productRows.map(toProduct));
- }catch(e){setError(e instanceof Error?e.message:"Unable to load the storefront catalogue");}finally{setLoading(false)}}
+ async function refresh(){
+  setLoading(true);setError("");
+  const [categoryResult,productResult]=await Promise.allSettled([
+   api.get<unknown>("/categories"),
+   api.get<unknown>("/products?page=1&limit=100")
+  ]);
+  const getRows=<T,>(result:PromiseSettledResult<unknown>):T[]=>{
+   if(result.status!=="fulfilled")return [];
+   const value=result.value;
+   if(Array.isArray(value))return value as T[];
+   if(value&&typeof value==="object"){
+    const record=value as {items?:unknown;data?:unknown};
+    if(Array.isArray(record.items))return record.items as T[];
+    if(Array.isArray(record.data))return record.data as T[];
+   }
+   return [];
+  };
+  const categoryRows=getRows<ApiCategory>(categoryResult);
+  const productRows=getRows<ApiProduct>(productResult);
+  setCategories(categoryRows.map(toCategory));
+  setProducts(productRows.map(toProduct));
+  const failures=[categoryResult,productResult].filter((result)=>result.status==="rejected");
+  if(categoryResult.status==="rejected"){
+   setError(categoryResult.reason instanceof Error?categoryResult.reason.message:"Unable to load categories");
+  }else if(productResult.status==="rejected"){
+   setError(productResult.reason instanceof Error?productResult.reason.message:"Unable to load products");
+  }else if(categoryResult.status==="fulfilled"&&!Array.isArray(categoryResult.value)&&categoryRows.length===0){
+   setError("The categories API returned an unexpected response format.");
+  }else if(productResult.status==="fulfilled"&&!Array.isArray(productResult.value)&&productRows.length===0){
+   const value=productResult.value;
+   if(!(value&&typeof value==="object"&&("items" in value||"data" in value)))setError("The products API returned an unexpected response format.");
+  }
+  void failures;
+  setLoading(false);
+ }
  useEffect(()=>{void refresh()},[]);
  const value=useMemo(()=>({categories,products,loading,error,refresh}),[categories,products,loading,error]);
  return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
