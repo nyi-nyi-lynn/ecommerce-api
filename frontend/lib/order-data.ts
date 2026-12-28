@@ -1,5 +1,5 @@
 export type OrderStatus = "PENDING" | "CONFIRMED" | "PROCESSING" | "SHIPPED" | "DELIVERED" | "CANCELLED";
-export type PaymentStatus = "UNPAID" | "PENDING" | "PAID" | "FAILED" | "CANCELLED" | "REFUNDED";
+export type PaymentStatus = "UNPAID" | "PENDING" | "PAID" | "FAILED" | "CANCELLED" | "REFUNDED" | "UNDER_REVIEW" | "REJECTED";
 export type OrderItem = { id: string; productName: string; quantity: number; unitPrice: number; subtotal: number };
 export type OrderEvent = { id: string; status: OrderStatus; label: string; description: string; createdAt: string };
 export type Order = {
@@ -8,48 +8,28 @@ export type Order = {
   shipping: { name: string; phone: string; address: string };
   items: OrderItem[]; history: OrderEvent[]; note: string | null;
 };
-
-export const sampleOrders: Order[] = [
-  {
-    id: "sample-order-1001", orderNumber: "ORD-20261218-A1B2C3", status: "SHIPPED",
-    paymentMethod: "COD", paymentStatus: "UNPAID", totalAmount: 184500, createdAt: "2026-12-18T09:30:00.000Z",
-    shipping: { name: "Alex Morgan", phone: "+95 9 123 456 789", address: "No. 12, Pyay Road, Kamayut Township, Yangon" },
-    items: [
-      { id: "item-1", productName: "Everyday Ceramic Mug", quantity: 2, unitPrice: 42000, subtotal: 84000 },
-      { id: "item-2", productName: "Soft Linen Tote", quantity: 1, unitPrice: 100500, subtotal: 100500 },
-    ],
-    history: [
-      { id: "event-1", status: "PENDING", label: "Order placed", description: "Your order has been received.", createdAt: "2026-12-18T09:30:00.000Z" },
-      { id: "event-2", status: "CONFIRMED", label: "Order confirmed", description: "The store confirmed your order.", createdAt: "2026-12-18T11:00:00.000Z" },
-      { id: "event-3", status: "PROCESSING", label: "Preparing your order", description: "Your items are being prepared.", createdAt: "2026-12-19T04:00:00.000Z" },
-      { id: "event-4", status: "SHIPPED", label: "On the way", description: "Your order has been handed to delivery.", createdAt: "2026-12-20T06:30:00.000Z" },
-    ], note: "Please call before delivery.",
-  },
-  {
-    id: "sample-order-1002", orderNumber: "ORD-20261210-D4E5F6", status: "DELIVERED",
-    paymentMethod: "MANUAL", paymentStatus: "PAID", totalAmount: 96500, createdAt: "2026-12-10T05:15:00.000Z",
-    shipping: { name: "Alex Morgan", phone: "+95 9 123 456 789", address: "No. 12, Pyay Road, Kamayut Township, Yangon" },
-    items: [{ id: "item-3", productName: "Minimal Desk Organizer", quantity: 1, unitPrice: 96500, subtotal: 96500 }],
-    history: [
-      { id: "event-5", status: "PENDING", label: "Order placed", description: "Your order has been received.", createdAt: "2026-12-10T05:15:00.000Z" },
-      { id: "event-6", status: "CONFIRMED", label: "Order confirmed", description: "The store confirmed your order.", createdAt: "2026-12-10T06:00:00.000Z" },
-      { id: "event-7", status: "PROCESSING", label: "Preparing your order", description: "Your items are being prepared.", createdAt: "2026-12-10T08:00:00.000Z" },
-      { id: "event-8", status: "SHIPPED", label: "On the way", description: "Your order is on its way.", createdAt: "2026-12-11T02:00:00.000Z" },
-      { id: "event-9", status: "DELIVERED", label: "Delivered", description: "Your order was delivered.", createdAt: "2026-12-12T08:45:00.000Z" },
-    ], note: null,
-  },
-  {
-    id: "sample-order-1003", orderNumber: "ORD-20261204-G7H8J9", status: "CANCELLED",
-    paymentMethod: "COD", paymentStatus: "CANCELLED", totalAmount: 52000, createdAt: "2026-12-04T13:10:00.000Z",
-    shipping: { name: "Alex Morgan", phone: "+95 9 123 456 789", address: "No. 12, Pyay Road, Kamayut Township, Yangon" },
-    items: [{ id: "item-4", productName: "Pocket Notebook Set", quantity: 2, unitPrice: 26000, subtotal: 52000 }],
-    history: [
-      { id: "event-10", status: "PENDING", label: "Order placed", description: "Your order has been received.", createdAt: "2026-12-04T13:10:00.000Z" },
-      { id: "event-11", status: "CANCELLED", label: "Order cancelled", description: "This order was cancelled.", createdAt: "2026-12-04T14:05:00.000Z" },
-    ], note: null,
-  },
-];
-
+export type ApiOrder = {
+  id: string; orderNumber: string; status: OrderStatus; paymentMethod: "COD" | "MANUAL"; paymentStatus?: PaymentStatus;
+  total?: string | number; totalAmount?: string | number; createdAt: string;
+  shipping?: { name: string; phone: string; address: string };
+  shippingName?: string; shippingPhone?: string; shippingAddress?: string; note?: string | null; notes?: string | null;
+  items?: Array<{ id: string; productName?: string; productNameSnapshot?: string; quantity: number; unitPrice?: string | number; unitPriceSnapshot?: string | number; subtotal?: string | number; lineTotal?: string | number }>;
+  payment?: { status?: PaymentStatus; method?: "COD" | "MANUAL" };
+  history?: Array<{ id: string; status: OrderStatus; createdAt: string; description?: string; note?: string }>;
+};
+const amount = (value: string | number | undefined) => Number(value ?? 0);
+export function mapApiOrder(order: ApiOrder): Order {
+  return {
+    id: order.id, orderNumber: order.orderNumber, status: order.status, paymentMethod: order.paymentMethod,
+    paymentStatus: order.paymentStatus ?? order.payment?.status ?? "PENDING",
+    totalAmount: amount(order.totalAmount ?? order.total), createdAt: order.createdAt,
+    shipping: order.shipping ?? { name: order.shippingName ?? "", phone: order.shippingPhone ?? "", address: order.shippingAddress ?? "" },
+    items: (order.items ?? []).map((item) => ({ id: item.id, productName: item.productName ?? item.productNameSnapshot ?? "Product", quantity: item.quantity, unitPrice: amount(item.unitPrice ?? item.unitPriceSnapshot), subtotal: amount(item.subtotal ?? item.lineTotal) })),
+    history: (order.history ?? []).map((event) => ({ id: event.id, status: event.status, label: event.status.replaceAll("_", " "), description: event.description ?? event.note ?? "", createdAt: event.createdAt })),
+    note: order.note ?? order.notes ?? null,
+  };
+}
+export const sampleOrders: Order[] = [];
 export function getSampleOrder(id: string) { return sampleOrders.find((order) => order.id === id || order.orderNumber === id); }
 export function formatOrderPrice(amount: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "MMK", maximumFractionDigits: 0 }).format(amount);
@@ -62,5 +42,5 @@ export const orderStatusLabels: Record<OrderStatus, string> = {
   SHIPPED: "Shipped", DELIVERED: "Delivered", CANCELLED: "Cancelled",
 };
 export const paymentStatusLabels: Record<PaymentStatus, string> = {
-  UNPAID: "Unpaid", PENDING: "Pending", PAID: "Paid", FAILED: "Failed", CANCELLED: "Cancelled", REFUNDED: "Refunded",
+  UNPAID: "Unpaid", PENDING: "Pending", PAID: "Paid", FAILED: "Failed", CANCELLED: "Cancelled", REFUNDED: "Refunded", UNDER_REVIEW: "Under review", REJECTED: "Rejected",
 };
