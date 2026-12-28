@@ -5,6 +5,24 @@ const REFRESH_KEY = "northstar-refresh-token";
 export type ApiError = Error & { status?: number; details?: unknown };
 export type ApiRequestOptions = RequestInit & { auth?: boolean; retry?: boolean };
 
+/**
+ * The NestJS API wraps successful JSON responses in a standard envelope:
+ * { success: true, data, timestamp, path }. Keep that transport detail here
+ * so every frontend feature receives the endpoint's actual data shape.
+ */
+function unwrapApiResponse<T>(payload: unknown): T {
+  if (
+    payload !== null &&
+    typeof payload === "object" &&
+    !Array.isArray(payload) &&
+    (payload as { success?: unknown }).success === true &&
+    "data" in payload
+  ) {
+    return (payload as { data: T }).data;
+  }
+  return payload as T;
+}
+
 export function getAccessToken() {
   if (typeof window === "undefined") return null;
   return window.localStorage.getItem(ACCESS_KEY);
@@ -34,7 +52,8 @@ async function refreshSession(): Promise<boolean> {
       cache: "no-store",
     });
     if (!response.ok) { clearSession(); return false; }
-    const data = await response.json() as { accessToken: string; refreshToken: string };
+    const payload: unknown = await response.json();
+    const data = unwrapApiResponse<{ accessToken: string; refreshToken: string }>(payload);
     if (!data.accessToken || !data.refreshToken) { clearSession(); return false; }
     saveSession(data.accessToken, data.refreshToken);
     return true;
@@ -72,7 +91,8 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
     throw error;
   }
   if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  const payload: unknown = await response.json();
+  return unwrapApiResponse<T>(payload);
 }
 
 export const api = {
