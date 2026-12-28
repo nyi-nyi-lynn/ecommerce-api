@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { StorefrontHeader } from "@/components/storefront-header";
+import { CategoryStrip } from "@/components/catalog/catalog-browser";
+import { ProductCard } from "@/components/catalog/product-card";
+import { products } from "@/lib/catalog-data";
 import { Button } from "@/components/ui/button";
 
 const highlights = [
@@ -20,7 +23,7 @@ export default function StorefrontHomePage() {
             A considered collection of useful, beautiful things.
             Discover a simpler way to shop what you love.
           </p>
-          <Button className="primary-button" href="#about">Explore the experience <span aria-hidden="true">→</span></Button>
+          <Button className="primary-button" href="/products">Explore the collection <span aria-hidden="true">→</span></Button>
         </div>
         <div className="hero-art" aria-label="Decorative abstract product composition" role="img">
           <div className="art-orbit orbit-one" />
@@ -30,6 +33,14 @@ export default function StorefrontHomePage() {
           <div className="art-card art-card-two"><span>THE EDIT</span><strong>Made for<br />every day.</strong></div>
           <div className="art-caption">A LITTLE MORE INTENTIONAL <span>— EST. 2026</span></div>
         </div>
+      </section>
+      <section className="store-section">
+        <div className="section-heading"><div><p className="eyebrow">FIND YOUR CATEGORY</p><h2>A good place to start.</h2></div><Link href="/products">Explore all ↗</Link></div>
+        <CategoryStrip />
+      </section>
+      <section className="store-section">
+        <div className="section-heading"><div><p className="eyebrow">A FEW GOOD THINGS</p><h2>Picked for everyday.</h2></div><Link href="/products">View all products ↗</Link></div>
+        <div className="product-grid">{products.slice(0, 4).map((product) => <ProductCard key={product.id} product={product} />)}</div>
       </section>
       <section className="highlights" id="about" aria-label="Store benefits">
         {highlights.map((item, index) => (

@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 
 const links = [
-  { href: "/#discover", label: "Discover" },
+  { href: "/products", label: "Shop all" },
+  { href: "/categories/electronics", label: "Categories" },
   { href: "/#about", label: "Our approach" },
 ];
 
@@ -20,7 +21,8 @@ export function StorefrontHeader() {
         ))}
       </nav>
       <div className="header-actions">
-        <Link className="header-action" href="/admin">Admin portal <span aria-hidden="true">↗</span></Link>
+        <Link className="header-action" href="/login">Sign in <span aria-hidden="true">↗</span></Link>
+        <Link className="header-action header-admin-action" href="/admin">Admin <span aria-hidden="true">↗</span></Link>
         <button
           aria-controls="storefront-navigation"
           aria-expanded={menuOpen}

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { categories, formatPrice, products, type Product } from "@/lib/catalog-data";
+import { categories, products, type Product } from "@/lib/catalog-data";
 import { ProductCard } from "@/components/catalog/product-card";
 
 type SortOption = "featured" | "price-asc" | "price-desc" | "name";

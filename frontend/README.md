@@ -18,7 +18,10 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Routes
 
-- `/` — public customer storefront foundation
+- `/` — customer storefront home
+- `/products` — product catalogue with search, category, price and discount filters, sorting and pagination
+- `/products/[slug]` — product details and related products
+- `/categories/[slug]` — category-specific product catalogue
 - `/login` — customer sign in
 - `/register` — customer registration
 - `/verify-email` — email verification token form
@@ -36,7 +39,27 @@ Reusable components live in `components/ui`:
 - `Card` — shared surface container
 - `Input` — accessible labeled text input
 
-Authentication components live in `components/auth`. They provide shared layouts, password visibility controls, and client-side validation aligned with the backend DTO limits.
+Authentication components live in `components/auth`. Catalogue components live in `components/catalog`.
+
+## Catalogue data and API integration
+
+The current catalogue uses clearly identified local sample data in `lib/catalog-data.ts` so the UI can be developed and tested independently. It is not connected to the live API yet.
+
+The sample catalogue supports:
+- Product listing and detail views
+- Category browsing
+- Product-name, brand and category search
+- Category, price-range and discount filters
+- Price and name sorting
+- Client-side pagination
+- Related product suggestions
+
+The backend public API contract has been reviewed:
+- `GET /api/products` supports `page`, `limit`, `sortBy`, `sortOrder`, `categoryId`, `brandId`, `brandSlug`, `hasDiscount`, `minPrice`, `maxPrice` and `search`.
+- `GET /api/products/slug/:slug` returns a public active product.
+- `GET /api/categories` returns active categories.
+
+Replace the sample data with API-backed data in the API integration phase. The detail page's add-to-bag control is intentionally disabled until the cart phase.
 
 ## Scripts
 
@@ -44,5 +67,3 @@ Authentication components live in `components/auth`. They provide shared layouts
 - `npm run build` — create a production build
 - `npm run lint` — run ESLint
 - `npm run typecheck` — run TypeScript checks
-
-Authentication API integration, session persistence, and authorization guards are intentionally not enabled yet. The current forms validate input locally and clearly indicate that API integration is pending.
