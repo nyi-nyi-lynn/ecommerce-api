@@ -1,0 +1,15 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { useCart } from "@/lib/cart-store";
+import { useCatalog,formatPrice } from "@/lib/catalog-data";
+import { Button } from "@/components/ui/button";
+export function CartPageContent(){
+ const {lines,subtotal,hydrated,updateQuantity,removeItem,clearCart}=useCart();const {products}=useCatalog();const [error,setError]=useState("");
+ if(!hydrated)return <div className="cart-loading">Loading your bag…</div>;
+ if(!lines.length)return <section className="cart-empty"><span>◌</span><p className="eyebrow">YOUR NORTHSTAR BAG</p><h1>Nothing here just yet.</h1><p>Add something from the collection and it will be waiting here.</p><Button href="/products" size="lg">Explore the collection</Button></section>;
+ return <div className="cart-layout"><section className="cart-items"><div className="cart-section-heading"><div><p className="eyebrow">YOUR SELECTION</p><h1>Your shopping bag.</h1></div><button onClick={()=>void clearCart().catch(e=>setError(e.message))} type="button">Clear bag</button></div>
+ {lines.map(line=>{const p=products.find(x=>x.slug===line.productSlug);if(!p)return null;return <article className="cart-line" key={p.slug}><Link aria-label={`View ${p.name}`} className={`cart-line-visual product-visual--${p.tone}`} href={`/products/${p.slug}`}>{p.imageUrl?<img alt={p.name} src={p.imageUrl}/>:<span>{p.symbol}</span>}</Link><div className="cart-line-info"><p className="product-category">{p.categoryName}</p><Link className="cart-line-name" href={`/products/${p.slug}`}>{p.name}</Link><span className="cart-line-brand">{p.brand}</span><div className="cart-line-mobile-price">{formatPrice(p.price)}</div><div className="cart-quantity-control"><label htmlFor={`quantity-${p.slug}`}>Qty</label><select id={`quantity-${p.slug}`} value={line.quantity} onChange={e=>void updateQuantity(p.slug,Number(e.target.value)).catch(err=>setError(err.message))}>{Array.from({length:Math.max(line.quantity,Math.min(p.stock,20))},(_,i)=>i+1).map(q=><option key={q} value={q}>{q}</option>)}</select><button onClick={()=>void removeItem(p.slug).catch(e=>setError(e.message))} type="button">Remove</button></div></div><strong className="cart-line-total">{formatPrice(p.price*line.quantity)}</strong></article>})}
+ {error&&<p className="form-notice form-notice--error">{error}</p>}<Link className="cart-continue-link" href="/products">← Continue shopping</Link></section>
+ <aside className="cart-summary"><p className="eyebrow">THE TOTAL</p><h2>Order summary</h2><div className="cart-summary-row"><span>Subtotal</span><strong>{formatPrice(subtotal)}</strong></div><div className="cart-summary-row"><span>Delivery</span><span>Calculated by store</span></div><div className="cart-summary-total"><span>Estimated total</span><strong>{formatPrice(subtotal)}</strong></div><p className="cart-summary-note">Final price and stock are validated by the server at checkout.</p><Button className="cart-checkout-button" href="/checkout" size="lg">Continue to checkout →</Button><p className="cart-secure-note">Secure checkout · COD / Manual payment</p></aside></div>;
+}
