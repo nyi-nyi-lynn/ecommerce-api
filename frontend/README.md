@@ -20,7 +20,9 @@ Open [http://localhost:3000](http://localhost:3000).
 
 - `/` — customer storefront home
 - `/products` — product catalogue with search, category, price and discount filters, sorting and pagination
-- `/products/[slug]` — product details and related products
+- `/products/[slug]` — product details, related products and add-to-bag
+- `/cart` — persistent browser shopping bag, quantity updates, item removal and subtotal
+- `/checkout` — delivery details and COD/manual payment selection
 - `/categories/[slug]` — category-specific product catalogue
 - `/login` — customer sign in
 - `/register` — customer registration
