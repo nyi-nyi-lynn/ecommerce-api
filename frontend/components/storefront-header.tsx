@@ -6,6 +6,7 @@ import { useCart } from "@/lib/cart-store";
 
 const links = [
   { href: "/products", label: "Shop all" },
+  { href: "/orders", label: "My orders" },
   { href: "/categories/electronics", label: "Categories" },
   { href: "/#about", label: "Our approach" },
 ];

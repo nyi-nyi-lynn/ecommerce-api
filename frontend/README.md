@@ -23,6 +23,8 @@ Open [http://localhost:3000](http://localhost:3000).
 - `/products/[slug]` — product details, related products and add-to-bag
 - `/cart` — persistent browser shopping bag, quantity updates, item removal and subtotal
 - `/checkout` — delivery details and COD/manual payment selection
+- `/orders` — customer order history with status filters
+- `/orders/[id]` — order detail, shipping/payment information and status timeline
 - `/categories/[slug]` — category-specific product catalogue
 - `/login` — customer sign in
 - `/register` — customer registration
